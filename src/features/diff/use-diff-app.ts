@@ -5,6 +5,8 @@ import { invokeDiff } from "../../services/diff.service";
 import type { EditorApi } from "../../components/Editor/Editor";
 import { useRecentDiffs } from "../../state/recent-diffs";
 import { buildLineMapAtoB, invertMap } from "./line-map";
+import { useDiffRunLock } from "../../hooks/use-diff-run-lock";
+import { runBlockReason } from "./run-gate";
 
 // Pull example sources as raw text
 // If TS complains, add: src/types/raw-import.d.ts -> `declare module '*?raw' { const s: string; export default s }`
@@ -22,6 +24,7 @@ export function useDiffApp() {
   const [error, setError] = useState<string | null>(null);
 
   const { add, items } = useRecentDiffs();
+  const { isLocked, noteRun, clearLock } = useDiffRunLock({ left, right });
 
   const leftApi = useRef<EditorApi | null>(null);
   const rightApi = useRef<EditorApi | null>(null);
@@ -31,28 +34,40 @@ export function useDiffApp() {
   const [ghostA, setGhostA] = useState<{ from: number; to: number }[]>([]);
   const [ghostB, setGhostB] = useState<{ from: number; to: number }[]>([]);
 
+  // Totals are in *editor* line coordinates (what the textarea shows), so a
+  // trailing "\n" counts as a final empty line — that line is scrollable.
   const aTotal = useMemo(() => left.split("\n").length, [left]);
   const bTotal = useMemo(() => right.split("\n").length, [right]);
 
   const mapAtoB = useMemo(() => buildLineMapAtoB(diff, aTotal, bTotal), [diff, aTotal, bTotal]);
   const mapBtoA = useMemo(() => invertMap(diff, aTotal, bTotal), [diff, aTotal, bTotal]);
 
-  async function runDiff() {
+  /**
+   * Run the diff on the current panes. Returns the fresh result (or null on
+   * failure) so callers never have to read it back from stale render state.
+   * This is the only place a run is recorded in history.
+   */
+  async function runDiff(): Promise<DiffResult | null> {
+    const snapLeft = left;
+    const snapRight = right;
     setLoading(true);
     setError(null);
     try {
-      const res = await invokeDiff(left, right, { context_lines: 2 });
+      const res = await invokeDiff(snapLeft, snapRight, { context_lines: 2 });
       setDiff(res);
       setCurrentHunk(0);
-      add({
+      noteRun({ left: snapLeft, right: snapRight });
+      void add({
         result: res,
-        aText: left,
-        bText: right,
-        meta: { aLabel: "Before", bLabel: "After" }, // updated labels
+        aText: snapLeft,
+        bText: snapRight,
+        meta: { aLabel: "Original", bLabel: "New" }, // match the editor labels
       });
+      return res;
     } catch (e: any) {
       setError(String(e?.message ?? e));
       setDiff(null);
+      return null;
     } finally {
       setLoading(false);
     }
@@ -66,6 +81,7 @@ export function useDiffApp() {
     setCurrentHunk(0);
     setGhostA([]);
     setGhostB([]);
+    clearLock();
   }
 
   function openFromHistory(id: string) {
@@ -75,6 +91,10 @@ export function useDiffApp() {
     if (typeof hit.bText === "string") setRight(hit.bText);
     setDiff(hit.result);
     setCurrentHunk(0);
+    // The restored result already reflects the restored text.
+    if (typeof hit.aText === "string" && typeof hit.bText === "string") {
+      noteRun({ left: hit.aText, right: hit.bText });
+    }
   }
 
   function centerOnHunk(index: number) {
@@ -88,7 +108,8 @@ export function useDiffApp() {
     setCurrentHunk(index);
   }
 
-  const canRunDiff = left.trim().length > 0 && right.trim().length > 0 && left !== right;
+  const runBlock = runBlockReason(left, right, isLocked);
+  const canRunDiff = runBlock === null;
 
   return {
     // state
@@ -98,7 +119,7 @@ export function useDiffApp() {
     // refs
     leftApi, rightApi,
     // computed
-    canRunDiff, mapAtoB, mapBtoA,
+    canRunDiff, runBlock, mapAtoB, mapBtoA,
     // actions
     runDiff, resetAll, openFromHistory, centerOnHunk,
   };

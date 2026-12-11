@@ -2,6 +2,7 @@
 import { useState, type JSX } from "react";
 import type { DiffResult } from "../types/diff";
 import { wordDiff } from "../utils/word-diff";
+import { alignHunk } from "../features/diff/align-side-by-side";
 import { Tokens } from "./Tokens";
 
 type HoverPayload = {
@@ -9,9 +10,6 @@ type HoverPayload = {
   a: { from: number; to: number } | null;
   b: { from: number; to: number } | null;
 };
-
-type LineOp = "equal" | "insert" | "delete";
-type Line = { op: LineOp; text: string };
 
 export function DiffView({
   diff,
@@ -25,106 +23,60 @@ export function DiffView({
   onHoverHunk?: (opts: HoverPayload) => void;
 }) {
   const [collapsed, setCollapsed] = useState<Record<number, boolean>>({});
+  // Collapse state is per hunk index, so it must not leak into a new result.
+  const [collapsedFor, setCollapsedFor] = useState(diff);
+  if (collapsedFor !== diff) {
+    setCollapsedFor(diff);
+    setCollapsed({});
+  }
 
-  if (!diff) return <em>No changes (or binary/missing)</em>;
+  if (!diff) return <em className="diff-empty">Run a diff to see changes here.</em>;
+  if (diff.hunks.length === 0) return <em className="diff-empty">No differences.</em>;
 
   const rendered = diff.hunks.map((h, hi) => {
-    const rows: JSX.Element[] = [];
-
-    // 1-based line numbers from backend
-    let aLn = h.a_start;
-    let bLn = h.b_start;
-
-    const lines = h.lines as Line[];
-
-    // Helpers to take runs of the same op
-    let i = 0;
-    const takeRun = (want: LineOp): Line[] => {
-      const out: Line[] = [];
-      while (i < lines.length && lines[i].op === want) out.push(lines[i++]);
-      return out;
-    };
-
-    while (i < lines.length) {
-      const op = lines[i].op;
-
-      // Equal: 1:1 pairing across the whole run.
-      if (op === "equal") {
-        const eq = takeRun("equal");
-        for (let k = 0; k < eq.length; k++) {
-          const l = eq[k];
-          rows.push(
-            <div key={`h${hi}-e${i}-${k}`} className="row equal">
-              <span className="gA">{aLn}</span>
-              <span className="cell cellA">{l.text || " "}</span>
-              <span className="gB">{bLn}</span>
-              <span className="cell cellB">{l.text || " "}</span>
-            </div>
-          );
-          aLn++; bLn++;
-        }
-        continue;
+    const rows: JSX.Element[] = alignHunk(h).rows.map(({ left, right }, ri) => {
+      const key = `h${hi}-${ri}`;
+      if (left?.op === "equal" && right) {
+        return (
+          <div key={key} className="row equal">
+            <span className="gA">{left.ln}</span>
+            <span className="cell cellA">{left.text || " "}</span>
+            <span className="gB">{right.ln}</span>
+            <span className="cell cellB">{right.text || " "}</span>
+          </div>
+        );
       }
-
-      // Change block: collect *runs* of deletes and inserts (either order),
-      // then zip them row-by-row so DOM rows align like GitHub.
-      let delRun: Line[] = [];
-      let insRun: Line[] = [];
-
-      if (op === "delete") {
-        delRun = takeRun("delete");
-        if (i < lines.length && lines[i].op === "insert") insRun = takeRun("insert");
-      } else if (op === "insert") {
-        insRun = takeRun("insert");
-        if (i < lines.length && lines[i].op === "delete") delRun = takeRun("delete");
+      if (left && right) {
+        // Replace row: show word-level diff
+        const { aTokens, bTokens } = wordDiff(left.text, right.text);
+        return (
+          <div key={key} className="row replace">
+            <span className="gA">{left.ln}</span>
+            <span className="cell cellA delete"><Tokens tokens={aTokens} /></span>
+            <span className="gB">{right.ln}</span>
+            <span className="cell cellB insert"><Tokens tokens={bTokens} /></span>
+          </div>
+        );
       }
-
-      const n = Math.max(delRun.length, insRun.length);
-      for (let k = 0; k < n; k++) {
-        const delLine = delRun[k];
-        const insLine = insRun[k];
-
-        if (delLine && insLine) {
-          // Replace row: show word-level diff
-          const { aTokens, bTokens } = wordDiff(delLine.text, insLine.text);
-          rows.push(
-            <div key={`h${hi}-r${i}-${k}`} className="row replace">
-              <span className="gA">{aLn}</span>
-              <span className="cell cellA delete">
-                <Tokens tokens={aTokens.map(t => ({ t: t.t, del: t.del }))} />
-              </span>
-              <span className="gB">{bLn}</span>
-              <span className="cell cellB insert">
-                <Tokens tokens={bTokens.map(t => ({ t: t.t, ins: t.ins }))} />
-              </span>
-            </div>
-          );
-          aLn++; bLn++;
-        } else if (delLine) {
-          // Pure deletion with blank right
-          rows.push(
-            <div key={`h${hi}-d${i}-${k}`} className="row delete">
-              <span className="gA">{aLn}</span>
-              <span className="cell cellA delete">{delLine.text || " "}</span>
-              <span className="gB"></span>
-              <span className="cell cellB"></span>
-            </div>
-          );
-          aLn++;
-        } else if (insLine) {
-          // Pure insertion with blank left
-          rows.push(
-            <div key={`h${hi}-i${i}-${k}`} className="row insert">
-              <span className="gA"></span>
-              <span className="cell cellA"></span>
-              <span className="gB">{bLn}</span>
-              <span className="cell cellB insert">{insLine.text || " "}</span>
-            </div>
-          );
-          bLn++;
-        }
+      if (left) {
+        return (
+          <div key={key} className="row delete">
+            <span className="gA">{left.ln}</span>
+            <span className="cell cellA delete">{left.text || " "}</span>
+            <span className="gB"></span>
+            <span className="cell cellB"></span>
+          </div>
+        );
       }
-    }
+      return (
+        <div key={key} className="row insert">
+          <span className="gA"></span>
+          <span className="cell cellA"></span>
+          <span className="gB">{right!.ln}</span>
+          <span className="cell cellB insert">{right!.text || " "}</span>
+        </div>
+      );
+    });
 
     const isCollapsed = !!collapsed[hi];
     const isActive = currentIndex === hi;
