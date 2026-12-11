@@ -3,10 +3,11 @@
 Scope: `src/features/diff/*`, `src/utils/*`, `src/services/diff.service.ts`, `src/components/DiffView.tsx`,
 `src/state/recent-diffs.tsx`, `src/hooks/use-diff-run-lock.ts`, `src/App.tsx`,
 `src-tauri/src/diff/*`, `src-tauri/src/commands.rs`.
-Method: full read + executable probes against the real TS modules (node v22 `--experimental-strip-types`,
-probe at `docs/probes/diff-logic-probes.ts` — run from the repo root:
-`node --experimental-strip-types docs/probes/diff-logic-probes.ts`). Rust reviewed statically — no cargo/rustc
-on yharnam and no network to fetch the `similar` crate.
+Method: full read + executable probes against the real TS modules (Node 22 type stripping), now
+promoted into a zero-dependency BDD suite under `tests/` (built-in `node:test` runner — no new
+packages, runs offline; `npm test`). The original one-off probes (`docs/probes/`) were folded into
+the suite and removed. Rust reviewed statically — no cargo/rustc on yharnam and no network to
+fetch the `similar` crate.
 
 ## Verdict
 
@@ -168,37 +169,72 @@ Some) but is one refactor away from a panic.
 
 ## Test coverage assessment
 
-**There are no tests.** No test script in package.json, no vitest/jest config, no `*.test.*` /
-`*.spec.*` files, no `#[cfg(test)]` modules, no fixtures. The question "do the tests provide proper
-scenario coverage" currently answers itself — and that is the single largest soundness risk in the
-repo, because the two HIGH defects above are exactly the kind that a handful of cheap property
-tests would have caught.
+**At review time: no tests existed** — no test script, no framework, no `*.test.*` files, no
+`#[cfg(test)]` modules, no fixtures. That was the single largest soundness risk in the repo,
+because the confirmed defects are exactly the kind a handful of cheap tests would have caught.
 
-Minimum scenario set worth writing (vitest for TS; `#[cfg(test)]` + property loop for Rust):
+**Scaffolded same day (2026-12-11):** a zero-dependency BDD suite under `tests/`, built on Node's
+built-in test runner (`node:test` + `node:assert`) with TypeScript type stripping — no new
+packages, runs fully offline. `npm test` (or `node --test tests/*.test.ts`); requires Node >=
+22.18 for flag-free stripping (on 22.6–22.17 pass `--experimental-strip-types`).
 
-1. **Round-trip oracle (the big one):** for random/handbuilt (A, B), applying hunk lines to A
-   reconstructs B (equal+delete = A region, equal+insert = B region, per hunk, with context).
-   Catches engine-level regressions no matter the algorithm choice.
-2. Engine edges: identical inputs → 0 hunks; one side empty → pure insert/delete; both empty;
-   insert/delete/replace at start, middle, end; no trailing newline; CRLF (assert no `\r` residue);
-   Unicode (emoji, combining marks, RTL); hunk merging at the 2×context boundary; exact
-   a_start/b_start values; timeout behaviour asserted explicitly.
-3. Options: case-only and whitespace-only changes register as equal AND the rendered text preserves
-   the original casing/spacing (would catch defect 4 immediately).
-4. Maps: for every equal line, `invert(forward(i)) === i` (would catch defect 3); multi-hunk
-   cumulative deltas; clamp at boundaries; null-diff identity.
-5. wordDiff: brute-force LCS length as external oracle on small inputs; token conservation;
-   empty/whitespace-only/single-token/repeated-token inputs; a size-budget assertion (defect 7).
-6. Hash: content sensitivity, op sensitivity, hunk-order sensitivity, option sensitivity,
-   stability across calls (would catch defect 1); versioned payload so stale localStorage hashes
-   don't collide.
-7. App-level: recents entry stores the FRESH result (would catch defect 2); two different diffs
-   both survive de-dupe; failed run does not lock (if that's the intended behaviour).
+Current result: **22 scenarios — 17 pass, 4 fail, 1 todo.** The 4 failures are intentional: they
+are executable documentation of confirmed defects and flip green when the fixes land. The todo is
+the one scenario that would reproduce defect 7 (renderer hang) if executed.
+
+| File | Scenarios | Pins down |
+|---|---|---|
+| `tests/diff-hash.test.ts` | 4 (2 fail) | defect 1 — content/op-blind fingerprint; position + stability pass |
+| `tests/line-map.test.ts` | 7 (1 fail) | defect 3 — invertMap off-by-one; forward map, equal-line round-trip, clamping, null identity pass |
+| `tests/word-diff.test.ts` | 6 (1 fail, 1 todo) | defect 6 — empty tokens; conservation, brute-force LCS oracle, determinism pass; defect 7 as todo |
+| `tests/align.test.ts` | 5 (0 fail) | reference alignment contract (module is currently dead code — DiffView inlines its own copy) |
+
+Known cosmetic issue: editors flag `node:test` / `node:assert/strict` as unresolvable until
+`@types/node` joins devDependencies (needs network). Build unaffected — tsconfig includes only
+`src`. Note `npm test` exits non-zero while the defect-documenting failures stand; that is the
+expected state until the fixes land.
+
+### Still uncovered — specified as BDD scenarios, not executable offline
+
+Rust engine (write as `#[cfg(test)]` in `src-tauri/src/diff/` once cargo is available):
+
+- **Round-trip oracle (the big one):** Given any (A, B), applying hunk lines to A reconstructs B
+  (equal+delete = A region, equal+insert = B region, per hunk, with context). Catches
+  engine-level regressions whatever the algorithm.
+- **Defect 4 (ignore_whitespace):** Given a multi-line document, When diffed with
+  ignore_whitespace=true, Then line structure survives — currently normalize() collapses `\n` and
+  the whole file becomes one line (diff degenerates to all-or-nothing).
+- **Defect 4b (display):** Given ignore_case=true and a case-only change, Then the diff registers
+  AND renders the original casing — currently normalised text would be displayed.
+- **Defect 5 (a_start fallback):** Given a mid-file pure insert with context_lines=0, Then the
+  hunk's a_start is the true A position, not the `unwrap_or(1)` fallback.
+- **Defect 10 (empty file):** Given a 0-byte file via path diff, Then the result is "all
+  inserted", not an mmap EINVAL read error.
+- **CRLF:** Given CRLF-terminated input, Then no line text carries a trailing `\r`.
+- **Timeout:** Given input exceeding the 1.5s budget, Then the expiry behaviour is asserted
+  explicitly (whatever `similar` does — coarse fallback vs partial diff).
+- **Engine edges:** identical inputs → 0 hunks; one side empty → pure insert/delete; both empty;
+  insert/delete/replace at start, middle, end; no trailing newline; Unicode (emoji, combining
+  marks, RTL); hunk merging at the 2×context boundary; exact a_start/b_start values.
+
+App level (needs React deps — vitest + React Testing Library or similar):
+
+- **Defect 2 (stale recents):** Given a fresh session, When the first diff runs, Then the history
+  entry contains that run's result. Given two runs over different text, Then the later entry's
+  hunks match the later entry's text.
+- **Defect 1 × recents:** Given two genuinely different diffs with identical hunk shape, Then both
+  survive de-duplication in history.
+- **Run lock:** Given a failed run, Then Run is not locked behind an edit (product decision to
+  confirm).
+- **Defect 9 (UX):** Given identical text in both panes, Then the user sees a "no differences"
+  state, not a dead button with a misleading tooltip.
 
 ## Suggested fix order
 
 1. diff-hash field names + version tag (5-line fix, unblocks recents integrity).
 2. App.tsx stale-closure recents path (delete the duplicate path).
 3. invertMap run-reversal (small, fixes scroll-sync highlights).
-4. Test harness (vitest) + round-trip oracle + the probes from this review as regression tests.
+4. Make the 4 failing scenarios in `tests/` green — the harness already exists (zero-dep
+   `node:test`; migrate to vitest later if desired). The Rust round-trip oracle stays unwritten
+   until cargo is available.
 5. normalize() rework when/unless options UI is planned; a_start fallback guard; word-diff budget.
