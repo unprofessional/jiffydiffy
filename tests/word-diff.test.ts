@@ -1,12 +1,9 @@
 // BDD scenarios: word-level diff (src/utils/word-diff.ts)
 // Run: npm test   — or: node --test tests/word-diff.test.ts   (Node >= 22.18)
 //
-// EXPECTED on current source: 5 pass, 1 fail, 1 todo.
-// The failure documents defect 6 from docs/diff-logic-review-20261211.md
-// (split(/(\s+)/) emits empty-string tokens at leading/trailing whitespace).
-// The todo documents defect 7 (no size budget on the O(m*n) DP — a minified
-// single line can hang the renderer); it is deliberately NOT executed because
-// running it would reproduce the hang.
+// Regression guards for defect 6 (empty tokens from split(/(\s+)/)) and
+// defect 7 (unbounded O(m*n) DP on the UI thread) from
+// docs/diff-logic-review-20261211.md.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { wordDiff } from "../src/utils/word-diff.ts";
@@ -88,9 +85,35 @@ describe("word-level diff", () => {
     assert.equal(emptyB, 0, `defect 6: split(/(\\s+)/) yields empty tokens on B (got ${emptyB})`);
   });
 
-  it.todo("should bound work on very long lines (minified input)");
-  // defect 7: the O(m*n) DP matrix is built per replaced line pair with no
-  // guard and on the UI thread. ~30k-token minified line -> ~10^9 cells.
-  // Executing this scenario would reproduce the hang, so it stays a todo
-  // until a size budget exists. The Rust side has a 1.5s timeout; this does not.
+  it("should bound work on very long lines (minified input)", () => {
+    // ~30k tokens a side: the unbounded DP was ~10^9 cells and hung the UI.
+    const a = Array.from({ length: 15_000 }, (_, i) => `a${i}`).join(" ");
+    const b = Array.from({ length: 15_000 }, (_, i) => `b${i}`).join(" ");
+    const started = performance.now();
+    const { aTokens, bTokens, exact } = wordDiff(a, b);
+    assert.ok(performance.now() - started < 1000, "must return promptly");
+    assert.equal(exact, false, "result is flagged as approximate");
+    assert.equal(aTokens.map((t) => t.t).join(""), a, "A still reconstructs");
+    assert.equal(bTokens.map((t) => t.t).join(""), b, "B still reconstructs");
+  });
+
+  it("should stay exact on long lines that differ in only one word", () => {
+    // Common prefix/suffix trimming keeps the typical edit within budget.
+    const words = Array.from({ length: 20_000 }, (_, i) => `w${i}`);
+    const a = words.join(" ");
+    const b = [...words.slice(0, 10_000), "CHANGED", ...words.slice(10_001)].join(" ");
+    const { aTokens, bTokens, exact } = wordDiff(a, b);
+    assert.equal(exact, true);
+    assert.deepEqual(aTokens.filter((t) => t.del).map((t) => t.t), ["w10000"]);
+    assert.deepEqual(bTokens.filter((t) => t.ins).map((t) => t.t), ["CHANGED"]);
+  });
+
+  it("should fall back to marking the changed middle wholesale over budget", () => {
+    const { aTokens, bTokens, exact } = wordDiff("keep x y keep", "keep y x keep", 4);
+    assert.equal(exact, false);
+    assert.deepEqual(aTokens.map((t) => [t.t, !!t.del]), [
+      ["keep", false], [" ", false], ["x", true], [" ", true], ["y", true], [" ", false], ["keep", false],
+    ]);
+    assert.equal(bTokens.filter((t) => t.ins).map((t) => t.t).join(""), "y x");
+  });
 });

@@ -1,11 +1,8 @@
 // BDD scenarios: side-by-side row alignment (src/features/diff/align-side-by-side.ts)
 // Run: npm test   — or: node --test tests/align.test.ts   (Node >= 22.18)
 //
-// NOTE: this module is currently DEAD CODE — DiffView.tsx re-implements the
-// same zipping logic inline (see docs/diff-logic-review-20261211.md). These
-// tests pin the reference implementation's contract so that whichever copy
-// survives the dedup keeps them. All scenarios pass on current source; they
-// are regression protection, not defect documentation.
+// This module is the single pairing implementation shared by DiffView
+// (rendering) and the Writer stats; DiffView's inline copy was removed.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { alignHunk } from "../src/features/diff/align-side-by-side.ts";

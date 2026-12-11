@@ -1,12 +1,17 @@
 # JiffyDiffy — diff logic soundness review (2026-12-11)
 
+> **Follow-up status (2026-12-11, same PR):** every defect below has been fixed, the Rust-side
+> hypotheses were verified with cargo (all three confirmed), and the specified-but-unexecutable
+> scenarios are now real tests. See [Resolution](#resolution) at the end. The original review is
+> kept as written below for the record.
+
 Scope: `src/features/diff/*`, `src/utils/*`, `src/services/diff.service.ts`, `src/components/DiffView.tsx`,
 `src/state/recent-diffs.tsx`, `src/hooks/use-diff-run-lock.ts`, `src/App.tsx`,
 `src-tauri/src/diff/*`, `src-tauri/src/commands.rs`.
 Method: full read + executable probes against the real TS modules (Node 22 type stripping), now
 promoted into a zero-dependency BDD suite under `tests/` (built-in `node:test` runner — no new
 packages, runs offline; `npm test`). The original one-off probes (`docs/probes/`) were folded into
-the suite and removed. Rust reviewed statically — no cargo/rustc on yharnam and no network to
+the suite and removed. Rust reviewed statically — no cargo/rustc on the review host and no network to
 fetch the `similar` crate.
 
 ## Verdict
@@ -164,8 +169,8 @@ Some) but is one refactor away from a panic.
   probe on a machine with the crate.
 - CRLF handling: if similar's line iterator retains `\r`, `strip_suffix('\n')` leaves `"abc\r"`
   residue in line text (invisible chars, word-diff noise). Likely; unconfirmed.
-- The whole Rust crate could not be compiled here (no cargo/rustc on yharnam, no registry cache).
-  It evidently compiles on mads's Mac (target/ artifacts existed pre-cleanup).
+- The whole Rust crate could not be compiled on the review host (no cargo/rustc, no registry
+  cache). *(Resolved in follow-up: compiled and tested on a machine with cargo — see below.)*
 
 ## Test coverage assessment
 
@@ -238,3 +243,79 @@ App level (needs React deps — vitest + React Testing Library or similar):
    `node:test`; migrate to vitest later if desired). The Rust round-trip oracle stays unwritten
    until cargo is available.
 5. normalize() rework when/unless options UI is planned; a_start fallback guard; word-diff budget.
+
+## Resolution
+
+Follow-up on the same branch. Toolchain was available this time, so the "Unverified" Rust items
+were probed against the original engine before fixing:
+
+| Probe on original engine | Result |
+|---|---|
+| CRLF input `"x\r\ny\r\n"` | line text `"x\r"`, `"y\r"` — **confirmed** `\r` residue |
+| `normalize("a\nb\nc\n", ignore_whitespace)` | `"a b c"` — **confirmed** one-line collapse |
+| mid-file insert, `context_lines = 0` | `a_start = 1` (true position 3) — **confirmed** defect 5 |
+
+### Fixes
+
+| # | Defect | Fix |
+|---|---|---|
+| 1 | content-blind hash | `stableSerialize` hashes `[op, text]`; payload carries `v: DIFF_HASH_VERSION`; storage key bumped to `v3` |
+| 2 | stale-closure recents | App's duplicate path deleted. `runDiff` records history once with the fresh result and the text it was computed from, and returns the result |
+| 3 | `invertMap` off-by-one | `buildLineMapAtoB` treats each change block order-independently and pairs the k-th delete with the k-th insert (same pairing as the view), so the inverse is correct without re-ordering |
+| 4 | `ignore_whitespace` / `ignore_case` | Engine diffs per-line *keys* (`capture_diff_slices_deadline` over normalized lines) but emits original text. Whitespace collapse is within a line; case folding is Unicode `to_lowercase` |
+| 5 | `a_start` fallback | starts come from each group's first op ranges (`old_range().start + 1`) — no fallback |
+| 6 | empty word tokens | tokenizer drops empty strings |
+| 7 | unbounded word DP | common prefix/suffix trimmed first (exact), then a 2M-cell budget on a flat `Uint32Array`; over budget the middle is marked wholesale and `exact: false` |
+| 8 | "phantom" last line | **Kept, by design:** totals are in editor (textarea) line coordinates, where a trailing `\n` really is a scrollable empty line. Documented at the call site |
+| 9 | run-gate UX | tooltip states the actual reason (empty / identical / unchanged since last run); lock is set only after a *successful* run and is derived state, so failed runs stay retryable and reset/history-open can't desync it. `DiffView` shows "No differences." for a zero-hunk result |
+| 10 | empty-file path diff | 0-byte files short-circuit to empty text before mmap; the `unwrap()`s in `diff_text` are gone |
+| — | dead `align-side-by-side.ts` | now the single pairing implementation, used by `DiffView` and the Writer stats |
+
+### Found in follow-up (not in the original review)
+
+- **Split entry points.** `lib.rs::run()` registered only the template `greet` command, while
+  `main.rs` built its own app, compiling a second copy of `diff`/`commands` and never registering
+  `tauri-plugin-opener` (granted in `capabilities/default.json`). `main` now calls
+  `jiffydiffy_lib::run()`, which registers the diff commands and the plugin. (The mobile entry
+  point previously had no diff commands at all.)
+- **`"histogram"` algorithm** was allowed by the TS options type but rejected by Rust serde.
+  Removed from the type, which now notes it must mirror `types.rs`.
+- **Writer stats** paired only an adjacent delete/insert line pair, so multi-line replacements
+  were word-diffed against the wrong partner, and "unchanged" counted whitespace tokens while
+  added/removed counted words. Now uses the shared row pairing and counts words throughout
+  (Unicode-aware). Extracted to `features/diff/stats.ts`.
+- **History load race.** The load effect and the persist effect ran in the same commit; the
+  persist effect wrote `[]` before the loaded items rendered. Now uses a lazy initial state, and
+  stored data is validated (`parseStored`) instead of trusted.
+- **Duplicate runs** now *replace* the older entry (fresh timestamp and text) instead of being
+  silently dropped.
+- **Stale collapse state** in `DiffView` (keyed by hunk index) carried over into the next result;
+  it now resets when the result changes.
+- **CRLF vs LF** with identical content is no longer reported as a whole-file change. A missing
+  final newline is likewise not a change (lines carry no terminators, so it couldn't be shown).
+
+### Tests
+
+- `npm test` — **56 TS scenarios, all passing** (was 22: 17 pass / 4 fail / 1 todo). New files:
+  `stats`, `recent-diffs`, `run-gate`; the defect-7 todo is now three executed scenarios.
+  Pure logic was pulled out of hooks (`recent-diffs-store.ts`, `run-gate.ts`, `sameRun`) so it is
+  testable without React.
+- `npm run test:rust` — **20 Rust scenarios** in `src-tauri/src/diff/tests.rs`, including the
+  round-trip oracle (400 seeded random pairs × 2 algorithms × 3 context sizes: applying the hunks to
+  A must reconstruct B, and every header must match its lines), CRLF, ignore options, exact
+  starts at context 0, hunk merging, Unicode, and the empty / missing / binary file paths.
+- `.github/workflows/test.yml` runs both suites on every PR and on pushes to `develop`/`master`.
+  Before this, no CI ran tests at all.
+
+### Still open
+
+- **Timeout behaviour** (1.5 s deadline) is not asserted: a test would need a reliably slow input
+  and would be timing-sensitive. `similar` documents that it returns a coarser but valid diff at
+  the deadline, and the round-trip oracle holds for any valid diff.
+- **App-level (React) tests** were not added. The logic they would exercise now lives in pure
+  modules that are tested; the remaining wiring was checked by hand in a browser with the Tauri
+  IPC stubbed (render, stats, run lock, history persistence across reload). Adding vitest + RTL is
+  worth it once there is more UI behaviour.
+- **No options UI** yet. The engine now handles `ignore_case` / `ignore_whitespace` correctly, so
+  wiring toggles is safe. Pass the options to `makeDiffHash` and to the run lock's `options` when
+  you do.

@@ -1,12 +1,9 @@
 // BDD scenarios: scroll-sync line mapping (src/features/diff/line-map.ts)
 // Run: npm test   — or: node --test tests/line-map.test.ts   (Node >= 22.18)
 //
-// EXPECTED FAILURES on current source: 1 of 7, documenting defect 3 from
-// docs/diff-logic-review-20261211.md — invertMap swaps insert/delete ops but
-// keeps line order, producing a non-canonical flipped hunk; a mid-file
-// replaced B line maps to A-line+1 instead of the replaced line. The passing
-// end-of-file case shows why the bug hid: clamping masks it at file end.
-// Regression seed: flips green when defect 3 is fixed.
+// Regression guard for defect 3 (docs/diff-logic-review-20261211.md): the
+// inverted map used to send a mid-file replaced B line to A-line+1. The
+// end-of-file case shows why the bug hid: clamping masked it at file end.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -96,5 +93,63 @@ describe("inverted line map (B -> A)", () => {
   it("should be clamp-correct for replacements at end of file", () => {
     const inv = invertMap(endReplace as any, 2, 2);
     assert.equal(inv(1), 1, "clamping masks the ordering bug at file end — this is why defect 3 hid");
+  });
+});
+
+describe("change blocks with several lines", () => {
+  // A = [x, d1, d2, w]  B = [x, i1, i2, i3, w]
+  const multi = diff([{
+    a_start: 1, a_lines: 4, b_start: 1, b_lines: 5,
+    lines: [
+      { op: "equal", text: "x" },
+      { op: "delete", text: "d1" },
+      { op: "delete", text: "d2" },
+      { op: "insert", text: "i1" },
+      { op: "insert", text: "i2" },
+      { op: "insert", text: "i3" },
+      { op: "equal", text: "w" },
+    ],
+  }]);
+
+  it("should pair the k-th deleted line with the k-th inserted line, like the side-by-side view", () => {
+    const fwd = buildLineMapAtoB(multi as any, 4, 5);
+    assert.deepEqual([0, 1, 2, 3].map(fwd), [0, 1, 2, 4]);
+  });
+
+  it("should snap surplus inserted lines to the last replaced line when inverting", () => {
+    const inv = invertMap(multi as any, 4, 5);
+    assert.deepEqual([0, 1, 2, 3, 4].map(inv), [0, 1, 2, 2, 3]);
+  });
+
+  it("should give the same map whether a block lists deletes or inserts first", () => {
+    const flipped = diff([{ ...multi.hunks[0], lines: [
+      multi.hunks[0].lines[0],
+      ...multi.hunks[0].lines.filter((l) => l.op === "insert"),
+      ...multi.hunks[0].lines.filter((l) => l.op === "delete"),
+      multi.hunks[0].lines[6],
+    ] }]);
+    const a = buildLineMapAtoB(multi as any, 4, 5);
+    const b = buildLineMapAtoB(flipped as any, 4, 5);
+    assert.deepEqual([0, 1, 2, 3].map(b), [0, 1, 2, 3].map(a));
+  });
+
+  it("should map a pure deletion onto the next surviving B line", () => {
+    // A = [x, gone, w]  B = [x, w]
+    const del = diff([{ a_start: 1, a_lines: 3, b_start: 1, b_lines: 2, lines: [
+      { op: "equal", text: "x" }, { op: "delete", text: "gone" }, { op: "equal", text: "w" },
+    ] }]);
+    assert.equal(buildLineMapAtoB(del as any, 3, 2)(1), 1);
+  });
+
+  it("should not grow or corrupt the map when the diff is stale (text edited after the run)", () => {
+    // Diff describes a 4-line A, but the user has since cut A to 2 lines.
+    const fwd = buildLineMapAtoB(multi as any, 2, 5);
+    assert.equal(fwd(0), 0);
+    assert.equal(fwd(1), 1);
+    assert.equal(fwd(9), 1, "lookups past the end clamp to the last line");
+  });
+
+  it("should map everything to 0 for empty documents rather than undefined", () => {
+    assert.equal(buildLineMapAtoB(null, 0, 0)(0), 0);
   });
 });

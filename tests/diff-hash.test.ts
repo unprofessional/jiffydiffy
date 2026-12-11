@@ -2,14 +2,12 @@
 // Run: npm test   — or: node --test tests/diff-hash.test.ts   (Node >= 22.18;
 // on 22.6–22.17 add --experimental-strip-types)
 //
-// EXPECTED FAILURES on current source: 2 of 4, both documenting defect 1 from
-// docs/diff-logic-review-20261211.md — stableSerialize hashes ln.t / ln.s,
-// fields that do not exist on the Rust wire format ({op, text}), so line
-// content and ops are invisible to the fingerprint. These tests are the
-// regression seeds: they must flip green when defect 1 is fixed.
+// Regression guard for defect 1 (docs/diff-logic-review-20261211.md): the v1
+// serializer hashed ln.t / ln.s, fields that do not exist on the Rust wire
+// format ({op, text}), so line content and ops were invisible to the hash.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { makeDiffHash } from "../src/utils/diff-hash.ts";
+import { makeDiffHash, stableSerialize, DIFF_HASH_VERSION } from "../src/utils/diff-hash.ts";
 
 type Line = { op: "equal" | "delete" | "insert"; text: string };
 type Hunk = {
@@ -94,5 +92,29 @@ describe("diff fingerprint", () => {
       makeDiffHash(diffContentA as any),
     ]);
     assert.equal(h1, h2);
+  });
+
+  it("should distinguish diffs computed with different options", async () => {
+    const [h1, h2] = await Promise.all([
+      makeDiffHash(diffContentA as any, { ignore_case: false }),
+      makeDiffHash(diffContentA as any, { ignore_case: true }),
+    ]);
+    assert.notEqual(h1, h2);
+  });
+
+  it("should ignore option key order", async () => {
+    const [h1, h2] = await Promise.all([
+      makeDiffHash(diffContentA as any, { a: 1, b: 2 }),
+      makeDiffHash(diffContentA as any, { b: 2, a: 1 }),
+    ]);
+    assert.equal(h1, h2);
+  });
+
+  it("should carry a scheme version so old fingerprints can never collide", () => {
+    assert.equal(JSON.parse(stableSerialize(diffContentA as any)).v, DIFF_HASH_VERSION);
+  });
+
+  it("should treat a null diff and an empty diff alike", () => {
+    assert.equal(stableSerialize(null), stableSerialize({ hunks: [] }));
   });
 });
