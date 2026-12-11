@@ -8,11 +8,11 @@ import { buildLineMapAtoB, invertMap } from "./line-map";
 
 // Pull example sources as raw text
 // If TS complains, add: src/types/raw-import.d.ts -> `declare module '*?raw' { const s: string; export default s }`
-import EX_BEFORE from "../../examples/before.ts?raw";
-import EX_AFTER from "../../examples/after.ts?raw";
+// import EX_BEFORE from "../../examples/before.ts?raw";
+// import EX_AFTER from "../../examples/after.ts?raw";
 
-const INITIAL_LEFT = EX_BEFORE;
-const INITIAL_RIGHT = EX_AFTER;
+const INITIAL_LEFT = '';
+const INITIAL_RIGHT = '';
 
 export function useDiffApp() {
   const [left, setLeft] = useState(INITIAL_LEFT);
