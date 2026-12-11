@@ -1,28 +1,37 @@
 use super::types::{Algorithm, DiffOptions, Hunk, Line, LineOp};
-use similar::{Algorithm as SimilarAlgo, ChangeTag, TextDiff};
+use similar::{capture_diff_slices_deadline, group_diff_ops, Algorithm as SimilarAlgo, DiffTag};
+use std::borrow::Cow;
+use std::time::{Duration, Instant};
 
-/// Normalize text according to options (case/whitespace)
-pub(crate) fn normalize(s: &str, opts: &DiffOptions) -> String {
-    let mut out = if opts.ignore_case { s.to_ascii_lowercase() } else { s.to_string() };
+/// Wall-clock budget for the line diff. When it expires `similar` stops
+/// refining and returns a coarser (still correct) diff.
+const DIFF_TIMEOUT: Duration = Duration::from_millis(1500);
 
+/// Split text into lines without their terminators. Both `\n` and `\r\n` end a
+/// line, so CRLF input never leaves a `\r` in the displayed text. A final
+/// terminator does not start an extra empty line ("a\n" is one line), and the
+/// empty string has no lines.
+pub(crate) fn split_lines(s: &str) -> Vec<&str> {
+    s.split_inclusive('\n')
+        .map(|l| {
+            let l = l.strip_suffix('\n').unwrap_or(l);
+            l.strip_suffix('\r').unwrap_or(l)
+        })
+        .collect()
+}
+
+/// The comparison key for one line under the given options. Only used to
+/// decide equality — hunks always carry the original text.
+pub(crate) fn line_key<'a>(line: &'a str, opts: &DiffOptions) -> Cow<'a, str> {
+    let mut key: Cow<str> = Cow::Borrowed(line);
     if opts.ignore_whitespace {
-        let mut collapsed = String::with_capacity(out.len());
-        let mut last_ws = false;
-        for ch in out.chars() {
-            if ch.is_whitespace() {
-                if !last_ws {
-                    collapsed.push(' ');
-                    last_ws = true;
-                }
-            } else {
-                collapsed.push(ch);
-                last_ws = false;
-            }
-        }
-        out = collapsed.trim().to_string();
+        // Collapse runs of whitespace *within* the line and trim its ends.
+        key = Cow::Owned(key.split_whitespace().collect::<Vec<_>>().join(" "));
     }
-
-    out
+    if opts.ignore_case {
+        key = Cow::Owned(key.to_lowercase());
+    }
+    key
 }
 
 fn algo(opts: &DiffOptions) -> SimilarAlgo {
@@ -33,50 +42,45 @@ fn algo(opts: &DiffOptions) -> SimilarAlgo {
 }
 
 pub(crate) fn build_hunks(a: &str, b: &str, opts: &DiffOptions) -> Vec<Hunk> {
-    let diff = TextDiff::configure()
-        .algorithm(algo(opts))
-        .timeout(std::time::Duration::from_millis(1500))
-        .diff_lines(a, b);
+    let a_lines = split_lines(a);
+    let b_lines = split_lines(b);
+    let a_keys: Vec<Cow<str>> = a_lines.iter().map(|l| line_key(l, opts)).collect();
+    let b_keys: Vec<Cow<str>> = b_lines.iter().map(|l| line_key(l, opts)).collect();
+
+    let deadline = Instant::now() + DIFF_TIMEOUT;
+    let ops = capture_diff_slices_deadline(algo(opts), &a_keys, &b_keys, Some(deadline));
 
     let mut hunks = Vec::new();
-
-    for group in diff.grouped_ops(opts.context_lines) {
-        let (mut a_start, mut b_start) = (usize::MAX, usize::MAX);
-        let (mut a_lines, mut b_lines) = (0usize, 0usize);
+    for group in group_diff_ops(ops, opts.context_lines) {
+        let Some(first) = group.first() else { continue };
+        // 1-based position where the hunk starts on each side. For a side with
+        // no lines in this hunk (pure insert / pure delete) this is the line
+        // the change sits before, which is what the UI scrolls to.
+        let a_start = first.old_range().start + 1;
+        let b_start = first.new_range().start + 1;
+        let (mut a_count, mut b_count) = (0usize, 0usize);
         let mut lines = Vec::<Line>::new();
 
-        for op in group {
-            // iter_changes expects a reference
-            for change in diff.iter_changes(&op) {
-                let tag = change.tag();
-                let text_raw = change.to_string();
-                // strip trailing newline; renderer decides how to show EOLs
-                let text = text_raw.strip_suffix('\n').unwrap_or(&text_raw).to_string();
-
-                let op = match tag {
-                    ChangeTag::Equal  => LineOp::Equal,
-                    ChangeTag::Insert => LineOp::Insert,
-                    ChangeTag::Delete => LineOp::Delete,
-                };
-
-                match tag {
-                    ChangeTag::Equal  => { a_lines += 1; b_lines += 1; }
-                    ChangeTag::Insert => { b_lines += 1; }
-                    ChangeTag::Delete => { a_lines += 1; }
+        for op in &group {
+            let (tag, old, new) = op.as_tag_tuple();
+            match tag {
+                DiffTag::Equal => {
+                    a_count += old.len();
+                    b_count += new.len();
+                    // Under ignore options the B text may differ cosmetically;
+                    // show the original (A) side for context lines.
+                    lines.extend(old.map(|i| Line { op: LineOp::Equal, text: a_lines[i].to_string() }));
                 }
-
-                if a_start == usize::MAX {
-                    a_start = change.old_index().map(|i| i + 1).unwrap_or(1);
+                DiffTag::Delete | DiffTag::Insert | DiffTag::Replace => {
+                    a_count += old.len();
+                    b_count += new.len();
+                    lines.extend(old.map(|i| Line { op: LineOp::Delete, text: a_lines[i].to_string() }));
+                    lines.extend(new.map(|i| Line { op: LineOp::Insert, text: b_lines[i].to_string() }));
                 }
-                if b_start == usize::MAX {
-                    b_start = change.new_index().map(|i| i + 1).unwrap_or(1);
-                }
-
-                lines.push(Line { op, text });
             }
         }
 
-        hunks.push(Hunk { a_start, a_lines, b_start, b_lines, lines });
+        hunks.push(Hunk { a_start, a_lines: a_count, b_start, b_lines: b_count, lines });
     }
 
     hunks

@@ -6,15 +6,13 @@ pub use types::*;
 
 use std::path::Path;
 
-use engine::{build_hunks, normalize};
+use engine::build_hunks;
 use file_io::{load_file_text_or_binary, load_string_as_text};
 
 pub fn diff_text(a: &str, b: &str, opts: DiffOptions) -> Result<DiffResult, DiffError> {
     let a_loaded = load_string_as_text(a);
     let b_loaded = load_string_as_text(b);
-    let a_norm = normalize(a_loaded.text.as_ref().unwrap(), &opts);
-    let b_norm = normalize(b_loaded.text.as_ref().unwrap(), &opts);
-    let hunks = build_hunks(&a_norm, &b_norm, &opts);
+    let hunks = build_hunks(a, b, &opts);
 
     Ok(DiffResult {
         a: FileMeta { path: None, kind: a_loaded.kind, size_bytes: a_loaded.size_bytes },
@@ -32,11 +30,12 @@ pub fn diff_paths(a_path: &Path, b_path: &Path, opts: DiffOptions) -> Result<Dif
 
     match (&a_loaded.text, &b_loaded.text) {
         (Some(a_txt), Some(b_txt)) => {
-            let a_norm = normalize(a_txt, &opts);
-            let b_norm = normalize(b_txt, &opts);
-            let hunks = build_hunks(&a_norm, &b_norm, &opts);
+            let hunks = build_hunks(a_txt, b_txt, &opts);
             Ok(DiffResult { a: meta_a, b: meta_b, hunks })
         }
         _ => Ok(DiffResult { a: meta_a, b: meta_b, hunks: Vec::new() }),
     }
 }
+
+#[cfg(test)]
+mod tests;
