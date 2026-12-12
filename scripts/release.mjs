@@ -179,6 +179,8 @@ if (!latest.endsWith(tag))
   die(`latest redirect points at ${latest}, not ${tag}`);
 const appimage = rel.assets.find((a) => a.name.endsWith(".AppImage"));
 if (appimage) {
+  // gh's asset json omits browser_download_url; build it from tag+name
+  const dl = `https://github.com/${REPO}/releases/download/${tag}/${appimage.name}`;
   const code = sh("curl", [
     "-s",
     "-o",
@@ -186,7 +188,7 @@ if (appimage) {
     "-w",
     "%{http_code}",
     "-L",
-    appimage.browser_download_url,
+    dl,
   ]);
   if (code !== "200") die(`AppImage URL returned ${code}`);
 }
