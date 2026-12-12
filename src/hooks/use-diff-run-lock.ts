@@ -1,6 +1,10 @@
 // src/hooks/use-diff-run-lock.ts
+// Locks "Run Diff" while the panes still match the last diffed input.
+// The lock is *derived* from (current input vs last run), so no caller has to
+// remember to mark it dirty on edit, reset, or history open.
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useState } from "react";
+import { canonicalize } from "../utils/diff-hash.ts";
 
 export type RunSnapshot = {
   left: string;
@@ -9,38 +13,20 @@ export type RunSnapshot = {
   options?: Record<string, unknown>;
 };
 
-export function useDiffRunLock() {
-  const lastRunRef = useRef<RunSnapshot | null>(null);
-  const [isLocked, setLocked] = useState(false);
+export function sameRun(a: RunSnapshot | null, b: RunSnapshot): boolean {
+  if (!a) return false;
+  return a.left === b.left
+    && a.right === b.right
+    // canonicalize: option key order must not matter
+    && JSON.stringify(canonicalize(a.options ?? {})) === JSON.stringify(canonicalize(b.options ?? {}));
+}
 
-  const noteRun = useCallback((snap: RunSnapshot) => {
-    lastRunRef.current = snap;
-    setLocked(true);
-  }, []);
+export function useDiffRunLock(current: RunSnapshot) {
+  const [lastRun, setLastRun] = useState<RunSnapshot | null>(null);
 
-  const updateDirty = useCallback((left: string, right: string, options?: Record<string, unknown>) => {
-    const last = lastRunRef.current;
-    if (!last) {
-      setLocked(false);
-      return;
-    }
-    const sameLeft  = left === last.left;
-    const sameRight = right === last.right;
+  /** Call only after a run that produced a result (failed runs stay retryable). */
+  const noteRun = useCallback((snap: RunSnapshot) => setLastRun(snap), []);
+  const clearLock = useCallback(() => setLastRun(null), []);
 
-    // If options influence the diff UI/output, consider them too:
-    const sameOpts = JSON.stringify(options ?? {}) === JSON.stringify(last.options ?? {});
-    setLocked(sameLeft && sameRight && sameOpts);
-  }, []);
-
-  const clearLock = useCallback(() => {
-    lastRunRef.current = null;
-    setLocked(false);
-  }, []);
-
-  return useMemo(() => ({
-    isLocked,
-    noteRun,     // call right after a successful diff run
-    updateDirty, // call on any editor/options change
-    clearLock,   // optional manual reset
-  }), [isLocked, noteRun, updateDirty, clearLock]);
+  return { isLocked: sameRun(lastRun, current), noteRun, clearLock };
 }

@@ -19,7 +19,20 @@ pub(crate) fn load_file_text_or_binary(path: &Path) -> std::io::Result<LoadedFil
     let meta = file.metadata()?;
     let size = Some(meta.len());
 
-    // SAFETY: read-only map of a regular file
+    // mmap of a 0-byte file fails (EINVAL); an empty file is empty text.
+    if meta.len() == 0 {
+        return Ok(LoadedFile {
+            kind: FileKind::Text { encoding: Some("utf-8".into()) },
+            text: Some(String::new()),
+            size_bytes: size,
+        });
+    }
+
+    // SAFETY: read-only map of a regular file. memmap2's standing caveat
+    // applies: if another process truncates or rewrites the file while it is
+    // mapped, reads are undefined behaviour (SIGBUS in practice). The map
+    // lives only for the duration of this call and is copied into an owned
+    // String below, which keeps that window short; acceptable for a diff tool.
     let mmap = unsafe { Mmap::map(&file)? };
 
     let head = &mmap[..mmap.len().min(8192)];

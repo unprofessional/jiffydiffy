@@ -1,62 +1,64 @@
 // src/utils/diff-hash.ts
-// Stable hashing for diff results using Web Crypto (with a small fallback)
+// Stable hashing for diff results using Web Crypto.
 // The output is a lowercase hex SHA-256.
+import type { DiffResult } from "../types/diff";
+
+/**
+ * Bump when the serialized shape changes so fingerprints from an older
+ * scheme can never collide with (or masquerade as) current ones.
+ * v1 hashed `ln.t`/`ln.s`, which do not exist on the wire format, so it was
+ * blind to line ops and content.
+ */
+export const DIFF_HASH_VERSION = 2;
 
 function toHex(buf: ArrayBuffer): string {
   const v = new Uint8Array(buf);
   let out = "";
-  for (let i = 0; i < v.length; i++) {
-    const h = v[i].toString(16).padStart(2, "0");
-    out += h;
-  }
+  for (let i = 0; i < v.length; i++) out += v[i].toString(16).padStart(2, "0");
   return out;
-}
-
-/** Stable, minimal serialization of the diff result & options. */
-function stableSerialize(diff: any, options?: Record<string, unknown>): string {
-  // Only include fields that affect the *rendered* output
-  const safeOpts = options ? canonicalize(options) : {};
-  const payload: any = {
-    o: safeOpts,
-    h: Array.isArray(diff?.hunks)
-      ? diff.hunks.map((h: any) => ({
-          a: [h.a_start, h.a_lines],
-          b: [h.b_start, h.b_lines],
-          // compress each line to [type, text]
-          l: Array.isArray(h.lines)
-            ? h.lines.map((ln: any) => [ln.t, ln.s])
-            : [],
-        }))
-      : [],
-  };
-  return JSON.stringify(payload);
 }
 
 /** Canonicalize plain objects: sort keys deeply */
-function canonicalize(v: any): any {
+export function canonicalize(v: unknown): unknown {
   if (v === null || typeof v !== "object") return v;
   if (Array.isArray(v)) return v.map(canonicalize);
-  const out: Record<string, any> = {};
-  Object.keys(v).sort().forEach(k => {
-    out[k] = canonicalize(v[k]);
-  });
+  const out: Record<string, unknown> = {};
+  for (const k of Object.keys(v as Record<string, unknown>).sort()) {
+    out[k] = canonicalize((v as Record<string, unknown>)[k]);
+  }
   return out;
 }
 
+/** Stable, minimal serialization of everything that affects the rendered diff. */
+export function stableSerialize(
+  diff: Pick<DiffResult, "hunks"> | null | undefined,
+  options?: Record<string, unknown>,
+): string {
+  const hunks = Array.isArray(diff?.hunks) ? diff!.hunks : [];
+  return JSON.stringify({
+    v: DIFF_HASH_VERSION,
+    o: options ? canonicalize(options) : {},
+    h: hunks.map((h) => ({
+      a: [h.a_start, h.a_lines],
+      b: [h.b_start, h.b_lines],
+      // Wire format from Rust serde is { op, text }.
+      l: Array.isArray(h.lines) ? h.lines.map((ln) => [ln.op, ln.text]) : [],
+    })),
+  });
+}
+
 async function sha256(message: string): Promise<string> {
-  if (crypto?.subtle?.digest) {
-    const data = new TextEncoder().encode(message);
-    const digest = await crypto.subtle.digest("SHA-256", data);
-    return toHex(digest);
+  if (!globalThis.crypto?.subtle?.digest) {
+    throw new Error("Web Crypto API not available for hashing");
   }
-  // Tiny fallback (rare in modern WebViews); not constant-time—OK for fingerprinting.
-  // Simple JS implementation using built-in `crypto` is not available in browser,
-  // so inject a tiny WASM/JS lib if you need older platforms. For now, throw:
-  throw new Error("Web Crypto API not available for hashing");
+  const data = new TextEncoder().encode(message);
+  return toHex(await crypto.subtle.digest("SHA-256", data));
 }
 
 /** Public API: produce a stable fingerprint for this diff output. */
-export async function makeDiffHash(diff: any, options?: Record<string, unknown>): Promise<string> {
-  const serialized = stableSerialize(diff, options);
-  return sha256(serialized);
+export async function makeDiffHash(
+  diff: Pick<DiffResult, "hunks"> | null | undefined,
+  options?: Record<string, unknown>,
+): Promise<string> {
+  return sha256(stableSerialize(diff, options));
 }

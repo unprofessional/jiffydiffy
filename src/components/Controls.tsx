@@ -3,13 +3,15 @@ import { PlayIcon, RefreshIcon } from "./Icons";
 
 type Props = {
   loading: boolean;
-  canRunDiff: boolean; // already combined with lock in App
+  canRunDiff: boolean;
+  /** Why Run is disabled (shown as tooltip); null when runnable. */
+  blockedReason?: string | null;
   error: string | null;
   onReset: () => void;
   onRun: () => void;
 };
 
-export function Controls({ loading, canRunDiff, error, onReset, onRun }: Props) {
+export function Controls({ loading, canRunDiff, blockedReason, error, onReset, onRun }: Props) {
   const disabled = loading || !canRunDiff;
 
   return (
@@ -26,7 +28,7 @@ export function Controls({ loading, canRunDiff, error, onReset, onRun }: Props) 
             className="btn btn-primary"
             onClick={onRun}
             disabled={disabled}
-            title={disabled && !loading ? "No changes since last run" : "Run Diff"}
+            title={disabled && !loading ? (blockedReason ?? "Run Diff") : "Run Diff"}
           >
             <PlayIcon />
             <span>{loading ? "Diffing…" : "Run Diff"}</span>

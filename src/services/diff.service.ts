@@ -1,8 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { DiffResult } from "../types/diff";
 
-type DiffOptions = {
-  algorithm: "patience" | "myers" | "histogram";
+// Must mirror src-tauri/src/diff/types.rs (serde rejects unknown variants).
+export type DiffOptions = {
+  algorithm: "patience" | "myers";
   ignore_case: boolean;
   ignore_whitespace: boolean;
   context_lines: number;

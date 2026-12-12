@@ -1,8 +1,7 @@
 // src/features/diff/align-side-by-side.ts
-import type { DiffResult } from "../../types/diff";
-
-type LineOp = "equal" | "insert" | "delete";
-type Line = { op: LineOp; text: string };
+// Single source of truth for pairing a hunk's lines into side-by-side rows.
+// Used by DiffView (rendering) and the Writer stats (word counts).
+import type { Hunk, Line } from "../../types/diff";
 
 export type Row = {
   left?:  { text: string; op: "equal" | "delete"; ln: number };
@@ -15,54 +14,41 @@ export type AlignedHunk = {
   rows: Row[];
 };
 
-/** Pair left/right changes within a hunk so each DOM row is aligned like GitHub. */
-export function alignHunk(h: DiffResult["hunks"][number]): AlignedHunk {
+/**
+ * Pair left/right changes within a hunk so each row is aligned like GitHub:
+ * equal lines pair 1:1; within a change block (a maximal run of deletes and
+ * inserts, in any order) the k-th delete pairs with the k-th insert and the
+ * surplus on the longer side gets a blank opposite cell.
+ */
+export function alignHunk(h: Hunk): AlignedHunk {
   const rows: Row[] = [];
-  const lines = h.lines as Line[];
-  let i = 0;
-
+  const lines: Line[] = h.lines;
   let aLn = h.a_start; // 1-based
   let bLn = h.b_start;
-
-  const takeRun = (want: LineOp): Line[] => {
-    const run: Line[] = [];
-    while (i < lines.length && lines[i].op === want) run.push(lines[i++]);
-    return run;
-  };
+  let i = 0;
 
   while (i < lines.length) {
-    const op = lines[i].op;
-
-    if (op === "equal") {
-      const eq = takeRun("equal");
-      for (const l of eq) {
-        rows.push({
-          left:  { text: l.text, op: "equal", ln: aLn++ },
-          right: { text: l.text, op: "equal", ln: bLn++ },
-        });
-      }
+    if (lines[i].op === "equal") {
+      const text = lines[i].text;
+      rows.push({
+        left:  { text, op: "equal", ln: aLn++ },
+        right: { text, op: "equal", ln: bLn++ },
+      });
+      i++;
       continue;
     }
 
-    // Typical replace block: deletes then inserts
-    const delRun = (op === "delete") ? takeRun("delete") : [];
-    const insRun =
-      (i < lines.length && lines[i].op === "insert") ? takeRun("insert")
-    : (op === "insert") ? takeRun("insert")
-    : [];
-
-    // Rare order swap: inserts first, then deletes
-    if (op === "insert" && i < lines.length && lines[i].op === "delete" && delRun.length === 0) {
-      delRun.push(...takeRun("delete"));
+    const dels: Line[] = [];
+    const ins: Line[] = [];
+    while (i < lines.length && lines[i].op !== "equal") {
+      (lines[i].op === "delete" ? dels : ins).push(lines[i]);
+      i++;
     }
-
-    const n = Math.max(delRun.length, insRun.length);
+    const n = Math.max(dels.length, ins.length);
     for (let k = 0; k < n; k++) {
-      const l = delRun[k];
-      const r = insRun[k];
       const row: Row = {};
-      if (l) row.left  = { text: l.text, op: "delete", ln: aLn++ };
-      if (r) row.right = { text: r.text, op: "insert", ln: bLn++ };
+      if (dels[k]) row.left  = { text: dels[k].text, op: "delete", ln: aLn++ };
+      if (ins[k])  row.right = { text: ins[k].text,  op: "insert", ln: bLn++ };
       rows.push(row);
     }
   }
@@ -71,7 +57,7 @@ export function alignHunk(h: DiffResult["hunks"][number]): AlignedHunk {
 }
 
 /** Convenience: align *all* hunks in a result. */
-export function alignAllHunks(diff: DiffResult | null): AlignedHunk[] {
+export function alignAllHunks(diff: { hunks: Hunk[] } | null): AlignedHunk[] {
   if (!diff) return [];
   return diff.hunks.map(alignHunk);
 }

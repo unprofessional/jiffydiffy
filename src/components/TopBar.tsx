@@ -1,96 +1,10 @@
 // src/components/TopBar.tsx
 import { useMemo, useState } from "react";
 import type { DiffResult } from "../types/diff";
-import { wordDiff } from "../utils/word-diff";
+import { computeCoderStats, computeWriterStats } from "../features/diff/stats";
 import { useFontScale, type FontSize } from "../state/font-scale";
 
-type Stats = {
-  added: number;
-  removed: number;
-  unchanged: number;
-  total: number;
-  similarityPct: number; // 0..100
-};
-
 type ViewMode = "coder" | "writer";
-
-function computeCoderStats(diff: DiffResult | null): Stats {
-  if (!diff) return { added: 0, removed: 0, unchanged: 0, total: 0, similarityPct: 0 };
-
-  let added = 0;
-  let removed = 0;
-  let unchanged = 0;
-
-  for (const h of diff.hunks ?? []) {
-    for (const line of h.lines ?? []) {
-      if (line.op === "insert") added += 1;
-      else if (line.op === "delete") removed += 1;
-      else unchanged += 1; // "equal"
-    }
-  }
-
-  const total = added + removed + unchanged;
-  const similarityPct = total === 0 ? 100 : Math.round((unchanged / total) * 100);
-
-  return { added, removed, unchanged, total, similarityPct };
-}
-
-// Simple word counter (writer view). Treats letter/number clusters as words.
-function countWords(s: string): number {
-  const m = s.match(/[A-Za-z0-9]+(?:'[A-Za-z0-9]+)?/g);
-  return m ? m.length : 0;
-}
-
-function computeWriterStats(diff: DiffResult | null): Stats {
-  if (!diff) return { added: 0, removed: 0, unchanged: 0, total: 0, similarityPct: 0 };
-
-  let added = 0;
-  let removed = 0;
-  let unchanged = 0;
-
-  for (const h of diff.hunks ?? []) {
-    for (let i = 0; i < h.lines.length; i++) {
-      const cur = h.lines[i];
-      const nxt = h.lines[i + 1];
-
-      const isDelIns = cur && nxt && cur.op === "delete" && nxt.op === "insert";
-      const isInsDel = cur && nxt && cur.op === "insert" && nxt.op === "delete";
-
-      if (isDelIns || isInsDel) {
-        // Use token-level diff for a more faithful writer metric
-        const delText = isDelIns ? cur!.text : nxt!.text;
-        const insText = isDelIns ? nxt!.text : cur!.text;
-        const { aTokens, bTokens } = wordDiff(delText, insText);
-
-        const delCount = aTokens.filter((t: any) => t.del).length;
-        const insCount = bTokens.filter((t: any) => t.ins).length;
-        const aUnch = aTokens.filter((t: any) => !t.del && !t.ins).length;
-        const bUnch = bTokens.filter((t: any) => !t.del && !t.ins).length;
-        const unchCount = Math.min(aUnch, bUnch); // avoid double-counting
-
-        removed += delCount;
-        added += insCount;
-        unchanged += unchCount;
-
-        i++; // consumed the pair
-        continue;
-      }
-
-      if (cur.op === "equal") {
-        unchanged += countWords(cur.text || "");
-      } else if (cur.op === "insert") {
-        added += countWords(cur.text || "");
-      } else {
-        removed += countWords(cur.text || "");
-      }
-    }
-  }
-
-  const total = added + removed + unchanged;
-  const similarityPct = total === 0 ? 100 : Math.round((unchanged / total) * 100);
-
-  return { added, removed, unchanged, total, similarityPct };
-}
 
 export function TopBar({
   diff,
