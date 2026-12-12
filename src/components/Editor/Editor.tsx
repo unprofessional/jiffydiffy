@@ -55,7 +55,7 @@ export const Editor = forwardRef(function Editor(
     }) => void;
     ghostRanges?: GhostRange[];
   },
-  ref
+  ref,
 ) {
   // ---- Refs
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -67,16 +67,17 @@ export const Editor = forwardRef(function Editor(
   const logicalLines = useMemo(() => value.split("\n"), [value]);
 
   // ---- Measurements + offsets (stateful hook)
-  const { gutterHeights, rowPx, offsets } = useEditorMetrics({
-    value,
-    taRef,
-    rulerRef,
-  });
+  const { gutterHeights, rowPx, offsets, charPx, padX, padY } =
+    useEditorMetrics({
+      value,
+      taRef,
+      rulerRef,
+    });
 
   // ---- Scroll sync (textarea ↔ gutter ↔ ruler ↔ ghost overlay)
   useSyncScroll({ taRef, gutRef, rulerRef, ghostRef });
 
-    // ---- Notify parent for cross-pane scroll linking
+  // ---- Notify parent for cross-pane scroll linking
   useEffect(() => {
     if (!onScrollLines) return;
     const ta = taRef.current;
@@ -85,7 +86,8 @@ export const Editor = forwardRef(function Editor(
     const computeTopLine = () => {
       if (!offsets.length) return 0;
       const y = ta.scrollTop;
-      let lo = 0, hi = offsets.length - 1;
+      let lo = 0,
+        hi = offsets.length - 1;
       while (lo < hi) {
         const mid = (lo + hi) >>> 1;
         if (offsets[mid] <= y) lo = mid + 1;
@@ -131,7 +133,7 @@ export const Editor = forwardRef(function Editor(
 
   const scrollToLine = (
     line: number,
-    align: "top" | "center" | "nearest" = "top"
+    align: "top" | "center" | "nearest" = "top",
   ) => {
     const ta = taRef.current;
     if (!ta) return;
@@ -146,7 +148,7 @@ export const Editor = forwardRef(function Editor(
       const deltaTop = Math.abs(curr - top);
       const centerTop = Math.max(
         0,
-        top - Math.round((ta.clientHeight - rowPx) / 2)
+        top - Math.round((ta.clientHeight - rowPx) / 2),
       );
       const deltaCenter = Math.abs(curr - centerTop);
       target = deltaCenter < deltaTop ? centerTop : top;
@@ -163,7 +165,7 @@ export const Editor = forwardRef(function Editor(
       getTopVisibleLine,
       getTotalLines: () => logicalLines.length,
     }),
-    [scrollToLine, getTopVisibleLine, logicalLines.length]
+    [scrollToLine, getTopVisibleLine, logicalLines.length],
   );
 
   // ---- Render
@@ -194,7 +196,11 @@ export const Editor = forwardRef(function Editor(
           logicalLines={logicalLines}
           ghostRanges={ghostRanges}
           offsets={offsets}
-          clampLine={clampLine}
+          gutterHeights={gutterHeights}
+          rowPx={rowPx}
+          charPx={charPx}
+          padX={padX}
+          padY={padY}
         />
       </div>
     </div>
