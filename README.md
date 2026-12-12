@@ -14,15 +14,23 @@ The diffing is a two-stage process:
    - Finds changed blocks of lines (**hunks**) with line numbers and context.
    - Optimized for large files.
 
+   - Optional ignore-case / ignore-whitespace matching: lines are compared normalized, but always displayed as written.
+   - Windows (`\r\n`) and Unix (`\n`) line endings are treated alike, and a missing final newline is not reported as a change.
+
 2. **Word-level diff (TypeScript – `word-diff.ts`)**
    - Runs only on lines flagged as changed by the Rust stage.
    - Tokenizes into words + whitespace and marks insertions/deletions for fine-grained highlights.
+   - Has a size limit: very long changed lines (e.g. minified code) get coarser highlights instead of freezing the UI.
 
 3. **UI (React + Tauri)**
    - Side-by-side rendering:
      - Original text (deletions marked)
      - New text (insertions marked)
    - Shows line numbers, hunk context, and inline highlights.
+   - **Coder / Writer stats:** lines or words added, removed and unchanged, plus a similarity score.
+   - **Recent diffs:** the last 5 runs are kept in the sidebar and survive restarts.
+   - **Linked scrolling** between the two panes, and jump-to-change navigation.
+   - **Run** is disabled while nothing has changed since the last run; its tooltip says why.
 
 ---
 
@@ -34,7 +42,7 @@ flowchart TD
     A[Original text] --- B[New text]
     A --> C["engine.rs (line-level)"]
     B --> C
-    C -->|Finds hunks| D["word-diff.ts (word/char-level)"]
+    C -->|Finds hunks| D["word-diff.ts (word-level)"]
     D --> E["UI Renderer (React/Tauri)"]
     E --> F["Side-by-side diff with line numbers + inline highlights"]
 ```
@@ -57,7 +65,7 @@ flowchart TD
                   ▼
         ┌────────────────────┐
         │   word-diff.ts     │
-        │ (word/char-level)  │
+        │   (word-level)     │
         └────────────────────┘
                   │
    Zooms in on changed lines: marks insertions/deletions
@@ -75,7 +83,7 @@ flowchart TD
 
 ## Tech Stack
 
-- **Frontend:** React (Vite), TypeScript (`word-diff.ts`), CSS/Tailwind
+- **Frontend:** React (Vite), TypeScript (`word-diff.ts`), plain CSS
 - **Backend:** Rust (Tauri commands), `similar` crate (`engine.rs`) exposed via `invoke()`
 - **App shell:** [Tauri](https://tauri.app)
 
@@ -84,20 +92,39 @@ flowchart TD
 ## Development
 
 ### Prerequisites
-- Rust
-- Node.js (npm or pnpm)
+- Rust (stable)
+- Node.js **22.18 or newer** (the test runner relies on its built-in TypeScript support)
+- [pnpm](https://pnpm.io) 10 — the project's lockfile is `pnpm-lock.yaml`
 - Tauri CLI deps (see Tauri docs)
 
 ### Run (dev)
 ```bash
-npm install
-npm run tauri dev
+pnpm install
+pnpm tauri dev
 ```
+
+### Test
+```bash
+pnpm test           # TypeScript scenarios (Node's built-in test runner, no extra deps)
+pnpm test:rust      # Rust diff-engine scenarios (cargo test)
+pnpm test:all       # both
+```
+The Rust suite includes a round-trip check: for hundreds of random input pairs, applying the
+computed hunks to the original text must rebuild the new text exactly.
+Both suites run in CI on every pull request (`.github/workflows/test.yml`).
 
 ### Build
 ```bash
-npm run tauri build
+pnpm tauri build
 ```
+Output lands in `src-tauri/target/release/bundle/` (`macos/JiffyDiffy.app` and
+`dmg/JiffyDiffy_<version>_aarch64.dmg`). Local builds target the machine's architecture
+(Apple Silicon here) and are only ad-hoc signed, so on another Mac the first launch needs
+right-click → **Open**.
+
+### Working on the diff logic
+See [`docs/diff-logic-review-20261211.md`](docs/diff-logic-review-20261211.md) for the
+soundness review of the pipeline: known pitfalls, what was fixed, and what is still open.
 
 ---
 
@@ -111,8 +138,10 @@ npm run tauri build
 ## Project Status
 - ✅ Line-level diff in Rust
 - ✅ Word-level highlights in TypeScript
+- ✅ Test suites (TypeScript + Rust) running in CI
+- ✅ Ignore-case / ignore-whitespace in the engine
+- 🚧 UI controls for diff options (context lines, ignore-case/whitespace)
 - 🚧 UI polish & perf
-- 🚧 Config options (context lines, ignore-case/whitespace)
 
 ---
 
