@@ -69,11 +69,13 @@ export const Editor = forwardRef(function Editor(
 
   // ---- Measurements + offsets (stateful hook)
   const { language } = useSyntaxLanguage();
-  const { gutterHeights, rowPx, offsets } = useEditorMetrics({
-    value,
-    taRef,
-    rulerRef,
-  });
+  const { gutterHeights, lineHeights, rowPx, offsets, padY } = useEditorMetrics(
+    {
+      value,
+      taRef,
+      rulerRef,
+    },
+  );
 
   // ---- Scroll sync (textarea ↔ gutter ↔ ruler ↔ ghost overlay)
   useSyncScroll({ taRef, gutRef, rulerRef, ghostRef });
@@ -197,7 +199,9 @@ export const Editor = forwardRef(function Editor(
           logicalLines={logicalLines}
           ghostRanges={ghostRanges}
           offsets={offsets}
-          clampLine={clampLine}
+          lineHeights={lineHeights}
+          rowPx={rowPx}
+          padY={padY}
           highlight={language !== "plaintext"}
           language={language}
         />
