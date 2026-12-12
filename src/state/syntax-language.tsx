@@ -1,4 +1,10 @@
-import React, { createContext, useContext, useState } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+} from "react";
 import {
   DEFAULT_LANGUAGE,
   isKnownLanguage,
@@ -13,22 +19,45 @@ type Ctx = {
 
 const SyntaxLanguageCtx = createContext<Ctx | null>(null);
 
+// storage can throw when unavailable (private mode, quota); match the
+// recent-diffs guard instead of crashing the provider
+const readSaved = (): string | null => {
+  try {
+    return localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+};
+
+const writeSaved = (id: string) => {
+  try {
+    localStorage.setItem(STORAGE_KEY, id);
+  } catch {
+    // preference just won't persist
+  }
+};
+
 export const SyntaxLanguageProvider: React.FC<{
   children: React.ReactNode;
 }> = ({ children }) => {
   const [language, setLanguageState] = useState<string>(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
+    const saved = readSaved();
     return saved && isKnownLanguage(saved) ? saved : DEFAULT_LANGUAGE;
   });
 
-  const setLanguage = (id: string) => {
+  const setLanguage = useCallback((id: string) => {
     if (!isKnownLanguage(id)) return;
     setLanguageState(id);
-    localStorage.setItem(STORAGE_KEY, id);
-  };
+    writeSaved(id);
+  }, []);
+
+  const value = useMemo(
+    () => ({ language, setLanguage }),
+    [language, setLanguage],
+  );
 
   return (
-    <SyntaxLanguageCtx.Provider value={{ language, setLanguage }}>
+    <SyntaxLanguageCtx.Provider value={value}>
       {children}
     </SyntaxLanguageCtx.Provider>
   );
