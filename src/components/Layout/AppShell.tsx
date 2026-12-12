@@ -2,6 +2,7 @@
 import React from "react";
 import { Sidebar } from "../Sidebar/Sidebar";
 import { FontScaleProvider, useFontScale } from "../../state/font-scale";
+import { SyntaxLanguageProvider } from "../../state/syntax-language";
 import "../../styles/app-shell.css";
 import "highlight.js/styles/github-dark-dimmed.css";
 
@@ -11,7 +12,9 @@ export const AppShell: React.FC<{
 }> = ({ onOpenDiff, children }) => {
   return (
     <FontScaleProvider>
-      <AppShellInner onOpenDiff={onOpenDiff}>{children}</AppShellInner>
+      <SyntaxLanguageProvider>
+        <AppShellInner onOpenDiff={onOpenDiff}>{children}</AppShellInner>
+      </SyntaxLanguageProvider>
     </FontScaleProvider>
   );
 };

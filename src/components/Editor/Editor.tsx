@@ -12,6 +12,7 @@ import { LineNumbersGutter } from "./LineNumbersGutter";
 import { TextAreaRuler } from "./TextAreaRuler";
 import { useEditorMetrics } from "./hooks/use-editor-metrics";
 import { useSyncScroll } from "./hooks/use-sync-scroll";
+import { useSyntaxLanguage } from "../../state/syntax-language";
 
 export type EditorApi = {
   /** Scroll so that the given 0-based logical line is visible. */
@@ -67,6 +68,7 @@ export const Editor = forwardRef(function Editor(
   const logicalLines = useMemo(() => value.split("\n"), [value]);
 
   // ---- Measurements + offsets (stateful hook)
+  const { language } = useSyntaxLanguage();
   const { gutterHeights, lineHeights, rowPx, offsets, padY } = useEditorMetrics(
     {
       value,
@@ -200,6 +202,8 @@ export const Editor = forwardRef(function Editor(
           lineHeights={lineHeights}
           rowPx={rowPx}
           padY={padY}
+          highlight={language !== "plaintext"}
+          language={language}
         />
       </div>
     </div>
