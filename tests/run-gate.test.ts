@@ -46,4 +46,9 @@ describe("run lock", () => {
     const last = { left: "a", right: "b", options: { ignore_case: false } };
     assert.equal(sameRun(last, { left: "a", right: "b", options: { ignore_case: true } }), false);
   });
+
+  it("should ignore option key order", () => {
+    const last = { left: "a", right: "b", options: { ignore_case: true, context_lines: 2 } };
+    assert.equal(sameRun(last, { left: "a", right: "b", options: { context_lines: 2, ignore_case: true } }), true);
+  });
 });

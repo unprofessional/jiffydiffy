@@ -1,5 +1,5 @@
 // src/components/DiffView.tsx
-import { useState, type JSX } from "react";
+import { useMemo, useState, type JSX } from "react";
 import type { DiffResult } from "../types/diff";
 import { wordDiff } from "../utils/word-diff";
 import { alignHunk } from "../features/diff/align-side-by-side";
@@ -30,11 +30,25 @@ export function DiffView({
     setCollapsed({});
   }
 
+  // Alignment + word diffs depend only on the result. Memoize them so
+  // re-renders (collapse toggles, hover, active hunk) don't rerun the DP.
+  const aligned = useMemo(
+    () => (diff?.hunks ?? []).map((h) =>
+      alignHunk(h).rows.map((row) => ({
+        ...row,
+        words: row.left?.op === "delete" && row.right
+          ? wordDiff(row.left.text, row.right.text)
+          : null,
+      })),
+    ),
+    [diff],
+  );
+
   if (!diff) return <em className="diff-empty">Run a diff to see changes here.</em>;
   if (diff.hunks.length === 0) return <em className="diff-empty">No differences.</em>;
 
   const rendered = diff.hunks.map((h, hi) => {
-    const rows: JSX.Element[] = alignHunk(h).rows.map(({ left, right }, ri) => {
+    const rows: JSX.Element[] = aligned[hi].map(({ left, right, words }, ri) => {
       const key = `h${hi}-${ri}`;
       if (left?.op === "equal" && right) {
         return (
@@ -46,9 +60,9 @@ export function DiffView({
           </div>
         );
       }
-      if (left && right) {
+      if (left && right && words) {
         // Replace row: show word-level diff
-        const { aTokens, bTokens } = wordDiff(left.text, right.text);
+        const { aTokens, bTokens } = words;
         return (
           <div key={key} className="row replace">
             <span className="gA">{left.ln}</span>

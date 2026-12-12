@@ -4,6 +4,7 @@
 // remember to mark it dirty on edit, reset, or history open.
 
 import { useCallback, useState } from "react";
+import { canonicalize } from "../utils/diff-hash.ts";
 
 export type RunSnapshot = {
   left: string;
@@ -16,7 +17,8 @@ export function sameRun(a: RunSnapshot | null, b: RunSnapshot): boolean {
   if (!a) return false;
   return a.left === b.left
     && a.right === b.right
-    && JSON.stringify(a.options ?? {}) === JSON.stringify(b.options ?? {});
+    // canonicalize: option key order must not matter
+    && JSON.stringify(canonicalize(a.options ?? {})) === JSON.stringify(canonicalize(b.options ?? {}));
 }
 
 export function useDiffRunLock(current: RunSnapshot) {

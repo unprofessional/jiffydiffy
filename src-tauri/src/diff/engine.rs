@@ -10,7 +10,8 @@ const DIFF_TIMEOUT: Duration = Duration::from_millis(1500);
 /// Split text into lines without their terminators. Both `\n` and `\r\n` end a
 /// line, so CRLF input never leaves a `\r` in the displayed text. A final
 /// terminator does not start an extra empty line ("a\n" is one line), and the
-/// empty string has no lines.
+/// empty string has no lines. A lone `\r` at the very end is also dropped
+/// (`"a\r"` → `["a"]`); bare-CR (classic Mac) line endings are not supported.
 pub(crate) fn split_lines(s: &str) -> Vec<&str> {
     s.split_inclusive('\n')
         .map(|l| {

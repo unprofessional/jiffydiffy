@@ -213,6 +213,8 @@ fn split_lines_handles_terminators() {
     assert_eq!(split_lines("a\n"), ["a"]);
     assert_eq!(split_lines("a\r\nb"), ["a", "b"]);
     assert_eq!(split_lines("a\n\nb\n"), ["a", "", "b"]);
+    // documented: a lone trailing CR is stripped; bare-CR endings unsupported
+    assert_eq!(split_lines("a\r"), ["a"]);
 }
 
 fn temp_file(name: &str, contents: &[u8]) -> std::path::PathBuf {
