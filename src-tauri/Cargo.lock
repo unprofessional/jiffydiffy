@@ -1794,7 +1794,7 @@ dependencies = [
 
 [[package]]
 name = "jiffydiffy"
-version = "0.1.0"
+version = "1.2.0"
 dependencies = [
  "content_inspector",
  "encoding_rs",
