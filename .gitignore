@@ -40,4 +40,5 @@ coverage
 .history
 
 # VSCode folder and files
-**/.vscode/scratch/
+**/.vscode/
+

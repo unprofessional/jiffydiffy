@@ -22,8 +22,7 @@ export function useEditorMetrics({
   rulerRef: RefLike<HTMLDivElement>;
 }) {
   const [gutterHeights, setGutterHeights] = useState<number[]>([]);
-  const [charPx, setCharPx] = useState(8);
-  const [pad, setPad] = useState({ x: 0, y: 0 });
+  const [padY, setPadY] = useState(0);
 
   // effective row height in px (from --editor-row or computed line-height)
   const rowPx = useMemo(() => {
@@ -53,18 +52,9 @@ export function useEditorMetrics({
     const nodes = Array.from(ruler.querySelectorAll<HTMLDivElement>(".rline"));
     const rawHeights = nodes.map((n) => n.getBoundingClientRect().height);
 
-    // monospace char width + content padding, for word-snug ghost segments
+    // content padding: absolute-positioned ghosts ignore the layer's padding
     const rcs = getComputedStyle(ruler);
-    setPad({
-      x: parseFloat(rcs.paddingLeft) || 0,
-      y: parseFloat(rcs.paddingTop) || 0,
-    });
-    const ctx = document.createElement("canvas").getContext("2d");
-    if (ctx) {
-      ctx.font = rcs.font;
-      const w = ctx.measureText("0000000000").width / 10;
-      if (w > 0) setCharPx(w);
-    }
+    setPadY(parseFloat(rcs.paddingTop) || 0);
 
     const lineHeights = rawHeights.map((h) => {
       const rows = Math.max(1, Math.round((h + 0.25) / lineHeightPx));
@@ -106,5 +96,5 @@ export function useEditorMetrics({
     return out; // offsets[i] = pixel top of line i
   }, [value, gutterHeights, rowPx]);
 
-  return { gutterHeights, rowPx, offsets, charPx, padX: pad.x, padY: pad.y };
+  return { gutterHeights, rowPx, offsets, padY };
 }

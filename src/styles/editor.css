@@ -181,6 +181,8 @@
 }
 .ln-ghost {
   position: absolute;
+  left: 0;
+  right: 0;
   background: var(--ghost-bg);
   border-top: 1px dashed var(--ghost-border);
   border-bottom: 1px dashed var(--ghost-border);

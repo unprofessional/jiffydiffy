@@ -1,7 +1,7 @@
 // src/components/Editor/TextAreaRuler.tsx
 import { useMemo, type RefObject, type MutableRefObject } from "react";
 import { useHighlight } from "../../features/syntax/hooks/use-highlight";
-import { ghostSegments } from "../../features/diff/ghost-segments";
+import { ghostBand } from "../../features/diff/ghost-bands";
 
 type GhostRange = { from: number; to: number };
 type RefLike<T extends HTMLElement> =
@@ -18,8 +18,6 @@ export function TextAreaRuler({
   offsets,
   gutterHeights,
   rowPx,
-  charPx,
-  padX,
   padY,
   // NEW:
   highlight = true,
@@ -35,8 +33,6 @@ export function TextAreaRuler({
   offsets: number[];
   gutterHeights: number[];
   rowPx: number;
-  charPx: number;
-  padX: number;
   padY: number;
   highlight?: boolean;
   /** "auto" or any registered language id, e.g. "typescript" */
@@ -45,43 +41,33 @@ export function TextAreaRuler({
   // Compute highlighted HTML (one pass across the entire buffer)
   const { linesHtml, language: detected } = useHighlight(value, language);
 
-  // Word-snug pixel rectangles for the hunk-hover preview
-  const segments = useMemo(
+  // Full-width preview bands over the hovered hunk's line range
+  // (DiffView emits inclusive line indices). Geometry fixes: content
+  // padding offset + EOF-safe bottom edge.
+  const bands = useMemo(
     () =>
-      ghostRanges.flatMap((r) =>
-        ghostSegments(logicalLines, r, {
-          charPx,
-          rowPx,
-          padX,
-          padY,
-          offsets,
-          gutterHeights,
-        }),
-      ),
-    [
-      ghostRanges,
-      logicalLines,
-      charPx,
-      rowPx,
-      padX,
-      padY,
-      offsets,
-      gutterHeights,
-    ],
+      ghostRanges
+        .map((r) =>
+          ghostBand(r, {
+            rowPx,
+            padY,
+            offsets,
+            gutterHeights,
+            lineCount: logicalLines.length,
+          }),
+        )
+        .filter((b): b is NonNullable<typeof b> => b != null),
+    [ghostRanges, logicalLines.length, rowPx, padY, offsets, gutterHeights],
   );
 
   return (
     <div className="ln-wrap">
       <div className="ln-ghosts" ref={ghostRef as any} aria-hidden="true">
-        {segments.map((s, idx) => (
+        {bands.map((b, idx) => (
           <div
             key={idx}
             className="ln-ghost"
-            style={
-              s.width == null
-                ? { top: s.top, height: s.height, left: s.left, right: s.left }
-                : { top: s.top, height: s.height, left: s.left, width: s.width }
-            }
+            style={{ top: b.top, height: b.height }}
           />
         ))}
       </div>

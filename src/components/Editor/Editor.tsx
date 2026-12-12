@@ -67,12 +67,11 @@ export const Editor = forwardRef(function Editor(
   const logicalLines = useMemo(() => value.split("\n"), [value]);
 
   // ---- Measurements + offsets (stateful hook)
-  const { gutterHeights, rowPx, offsets, charPx, padX, padY } =
-    useEditorMetrics({
-      value,
-      taRef,
-      rulerRef,
-    });
+  const { gutterHeights, rowPx, offsets, padY } = useEditorMetrics({
+    value,
+    taRef,
+    rulerRef,
+  });
 
   // ---- Scroll sync (textarea ↔ gutter ↔ ruler ↔ ghost overlay)
   useSyncScroll({ taRef, gutRef, rulerRef, ghostRef });
@@ -198,8 +197,6 @@ export const Editor = forwardRef(function Editor(
           offsets={offsets}
           gutterHeights={gutterHeights}
           rowPx={rowPx}
-          charPx={charPx}
-          padX={padX}
           padY={padY}
         />
       </div>
