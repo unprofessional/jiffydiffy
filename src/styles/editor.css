@@ -11,69 +11,88 @@
 }
 
 /* header */
-.editor-header{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
+.editor-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 
-  font-weight:700;
-  letter-spacing:.02em;
-  text-transform:uppercase;
-  font-size:12px;
-  opacity:.8;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  font-size: 12px;
+  opacity: 0.8;
 }
 
 /* Editor body */
-.editor-body{
-  display:grid;
-  grid-template-columns:44px 1fr;
-  gap:0;
-  border:1px solid var(--panel-border);
-  border-radius:6px;
-  overflow:hidden;
-  background:var(--panel-bg);
+.editor-body {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: 0;
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--panel-bg);
   height: var(--editor-h);
 }
 
 /* text column wrapper (prevents min-content shrinking & hosts the ruler) */
-.ln-wrap{
-  position:relative;
-  height:100%;
-  min-width:0;
+.ln-wrap {
+  position: relative;
+  height: 100%;
+  min-width: 0;
 }
 
 /* --------- Gutter --------- */
-.ln-gutter{
-  background:var(--gutter-bg);
-  color:var(--gutter-fg);
-  font-family: var(--mono-font, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace);
+.ln-gutter {
+  background: var(--gutter-bg);
+  color: var(--gutter-fg);
+  font-family: var(
+    --mono-font,
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Monaco,
+    Consolas,
+    "Liberation Mono",
+    monospace
+  );
   font-variant-numeric: tabular-nums;
-  padding:var(--editor-pad-y) var(--editor-pad-x) var(--editor-pad-y) calc(var(--editor-pad-x) - 2px);
-  height:100%;
-  overflow:hidden;
+  padding: var(--editor-pad-y) var(--editor-pad-x) var(--editor-pad-y)
+    calc(var(--editor-pad-x) - 2px);
+  height: 100%;
+  overflow: hidden;
 }
-.ln{
+.ln {
   height: var(--editor-row);
   line-height: var(--editor-row);
 }
 
 /* --------- Textarea --------- */
-.ln-textarea{
+.ln-textarea {
   position: relative;
-  z-index: 1;                 /* on top of ruler */
-  box-sizing:border-box;
-  width:100%;
-  height:100%;
-  resize:none;
-  overflow:auto;
+  z-index: 1; /* on top of ruler */
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  resize: none;
+  overflow: auto;
   scrollbar-gutter: stable;
 
-  font-family: var(--mono-font, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace);
+  font-family: var(
+    --mono-font,
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Monaco,
+    Consolas,
+    "Liberation Mono",
+    monospace
+  );
   font-size: var(--mono-size);
   line-height: var(--editor-row);
   padding: var(--editor-pad-y) var(--editor-pad-x);
-  border:none;
-  outline:none;
+  border: none;
+  outline: none;
 
   /* Let highlight layer show through + keep caret visible */
   background: transparent;
@@ -86,18 +105,27 @@
 }
 
 /* --------- Highlight ruler (mirror) --------- */
-.ln-ruler{
-  position:absolute;
-  inset:0;
-  z-index: 0;                 /* behind textarea */
-  box-sizing:border-box;
+.ln-ruler {
+  position: absolute;
+  inset: 0;
+  z-index: 0; /* behind textarea */
+  box-sizing: border-box;
   padding: var(--editor-pad-y) var(--editor-pad-x);
-  overflow:auto;              /* stays scroll-synced */
+  overflow: auto; /* stays scroll-synced */
   scrollbar-gutter: stable;
-  pointer-events:none;        /* clicks go to textarea */
+  pointer-events: none; /* clicks go to textarea */
   visibility: visible;
 
-  font-family: var(--mono-font, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace);
+  font-family: var(
+    --mono-font,
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Monaco,
+    Consolas,
+    "Liberation Mono",
+    monospace
+  );
   font-size: var(--mono-size);
   line-height: var(--editor-row);
 
@@ -118,17 +146,19 @@
 }
 
 /* header actions */
-.editor-actions{
-  display:flex;
-  align-items:center;
-  gap:6px;
+.editor-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
-.editor-actions .spacer{ width:6px; }
+.editor-actions .spacer {
+  width: 6px;
+}
 
 .link-btn,
 .nav-btn,
 .collapse-btn,
-.jump-btn{
+.jump-btn {
   font: inherit;
   border: 1px solid #5555;
   background: transparent;
@@ -136,22 +166,23 @@
   border-radius: 6px;
   cursor: pointer;
 }
-.link-btn.active{
+.link-btn.active {
   background: #2d7ef733;
   border-color: #2d7ef7aa;
 }
 
 /* ghost highlights over text area */
-.ln-ghosts{
-  position:absolute;
-  inset:0;
+.ln-ghosts {
+  position: absolute;
+  inset: 0;
   padding: var(--editor-pad-y) var(--editor-pad-x);
-  pointer-events:none;
+  pointer-events: none;
   will-change: transform;
 }
-.ln-ghost{
-  position:absolute;
-  left:0; right:0;
+.ln-ghost {
+  position: absolute;
+  left: 0;
+  right: 0;
   background: var(--ghost-bg);
   border-top: 1px dashed var(--ghost-border);
   border-bottom: 1px dashed var(--ghost-border);
