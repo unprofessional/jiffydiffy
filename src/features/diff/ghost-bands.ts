@@ -14,8 +14,9 @@ export type BandMetrics = {
   padY: number;
   /** offsets[i] = pixel top of logical line i, content-relative */
   offsets: number[];
-  /** visual (wrapped) height per logical line */
-  gutterHeights: number[];
+  /** unstretched per-line heights (rows * rowPx); the gutter's last-line
+   *  scrollHeight fill must NOT leak into band bottoms */
+  lineHeights: number[];
   lineCount: number;
 };
 
@@ -26,7 +27,6 @@ export function ghostBand(range: GhostRange, m: BandMetrics): GhostBand | null {
   const to = Math.max(0, Math.min(range.to, last));
   if (to < from) return null;
   const top = m.padY + (m.offsets[from] ?? 0);
-  const bottom =
-    m.padY + (m.offsets[to] ?? 0) + (m.gutterHeights[to] ?? m.rowPx);
+  const bottom = m.padY + (m.offsets[to] ?? 0) + (m.lineHeights[to] ?? m.rowPx);
   return { top, height: Math.max(0, bottom - top) };
 }

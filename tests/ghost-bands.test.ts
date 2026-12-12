@@ -16,7 +16,7 @@ const m = (over: Partial<BandMetrics> = {}): BandMetrics => ({
   rowPx: 20,
   padY: 6,
   offsets: [0, 20, 40, 60, 80, 100, 120, 140, 160],
-  gutterHeights: [20, 20, 20, 20, 20, 20, 20, 20],
+  lineHeights: [20, 20, 20, 20, 20, 20, 20, 20],
   lineCount: 8,
   ...over,
 });
@@ -33,7 +33,7 @@ describe("ghostBand", () => {
       { from: 2, to: 2 },
       m({
         offsets: [0, 20, 40, 60],
-        gutterHeights: [20, 20, 20],
+        lineHeights: [20, 20, 20],
         lineCount: 3,
       }),
     );
@@ -45,11 +45,25 @@ describe("ghostBand", () => {
       { from: 2, to: 2 },
       m({
         offsets: [0, 20, 40, 80],
-        gutterHeights: [20, 20, 40],
+        lineHeights: [20, 20, 40],
         lineCount: 3,
       }),
     );
     assert.deepEqual(band, { top: 46, height: 40 });
+  });
+
+  it("ends at the real row edge when the gutter stretches the last line", () => {
+    // short document: gutter fills the pane, so its last entry is 300px
+    // while the real last line is one row. offsets come from the gutter.
+    const band = ghostBand(
+      { from: 2, to: 2 },
+      m({
+        offsets: [0, 20, 40, 340],
+        lineHeights: [20, 20, 20],
+        lineCount: 3,
+      }),
+    );
+    assert.deepEqual(band, { top: 46, height: 20 });
   });
 
   it("clamps out-of-bounds line indices", () => {
@@ -57,7 +71,7 @@ describe("ghostBand", () => {
       { from: -2, to: 99 },
       m({
         offsets: [0, 20, 40, 60],
-        gutterHeights: [20, 20, 20],
+        lineHeights: [20, 20, 20],
         lineCount: 3,
       }),
     );

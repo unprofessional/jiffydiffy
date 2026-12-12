@@ -22,6 +22,7 @@ export function useEditorMetrics({
   rulerRef: RefLike<HTMLDivElement>;
 }) {
   const [gutterHeights, setGutterHeights] = useState<number[]>([]);
+  const [lineHeights, setLineHeights] = useState<number[]>([]);
   const [padY, setPadY] = useState(0);
 
   // effective row height in px (from --editor-row or computed line-height)
@@ -56,12 +57,17 @@ export function useEditorMetrics({
     const rcs = getComputedStyle(ruler);
     setPadY(parseFloat(rcs.paddingTop) || 0);
 
-    const lineHeights = rawHeights.map((h) => {
+    const naturalHeights = rawHeights.map((h) => {
       const rows = Math.max(1, Math.round((h + 0.25) / lineHeightPx));
       return rows * lineHeightPx;
     });
 
-    // clamp final height to scrollHeight to avoid drift
+    // unstretched per-line heights: ghost bands must end at the real row
+    // edge, not at the gutter's scrollHeight fill below the last line
+    setLineHeights([...naturalHeights]);
+
+    // clamp final height to scrollHeight to avoid drift (gutter only)
+    const lineHeights = [...naturalHeights];
     const sum = lineHeights.reduce((a, b) => a + b, 0);
     const target = ta.scrollHeight;
     const diff = sum - target;
@@ -96,5 +102,5 @@ export function useEditorMetrics({
     return out; // offsets[i] = pixel top of line i
   }, [value, gutterHeights, rowPx]);
 
-  return { gutterHeights, rowPx, offsets, padY };
+  return { gutterHeights, lineHeights, rowPx, offsets, padY };
 }

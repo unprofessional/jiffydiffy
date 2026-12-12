@@ -16,7 +16,7 @@ export function TextAreaRuler({
   logicalLines,
   ghostRanges,
   offsets,
-  gutterHeights,
+  lineHeights,
   rowPx,
   padY,
   // NEW:
@@ -31,7 +31,7 @@ export function TextAreaRuler({
   logicalLines: string[];
   ghostRanges: GhostRange[];
   offsets: number[];
-  gutterHeights: number[];
+  lineHeights: number[];
   rowPx: number;
   padY: number;
   highlight?: boolean;
@@ -52,12 +52,12 @@ export function TextAreaRuler({
             rowPx,
             padY,
             offsets,
-            gutterHeights,
+            lineHeights,
             lineCount: logicalLines.length,
           }),
         )
         .filter((b): b is NonNullable<typeof b> => b != null),
-    [ghostRanges, logicalLines.length, rowPx, padY, offsets, gutterHeights],
+    [ghostRanges, logicalLines.length, rowPx, padY, offsets, lineHeights],
   );
 
   return (
