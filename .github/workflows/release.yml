@@ -114,6 +114,16 @@ jobs:
 
           Built by CI from the tagged source.
           NOTES
-          gh release create "$TAG" --draft $PRERELEASE \
-            --title "JiffyDiffy $TAG" --notes-file notes.md \
-            artifacts/*
+          # Artifacts keep nested bundle paths; collect actual files only.
+          mapfile -t FILES < <(find artifacts -type f)
+          if [ "${#FILES[@]}" -eq 0 ]; then
+            echo "no artifact files found" >&2; exit 1
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # Idempotent re-run: refresh assets on the existing draft.
+            gh release upload "$TAG" "${FILES[@]}" --clobber
+          else
+            gh release create "$TAG" --draft $PRERELEASE \
+              --title "JiffyDiffy $TAG" --notes-file notes.md \
+              "${FILES[@]}"
+          fi
