@@ -30,3 +30,13 @@ export function ghostBand(range: GhostRange, m: BandMetrics): GhostBand | null {
   const bottom = m.padY + (m.offsets[to] ?? 0) + (m.lineHeights[to] ?? m.rowPx);
   return { top, height: Math.max(0, bottom - top) };
 }
+
+/** A change's editor line ranges (inclusive, 0-based), null for an empty side. */
+export function hunkGhostRanges(h: {
+  a_start: number; a_lines: number; b_start: number; b_lines: number;
+}): { a: GhostRange | null; b: GhostRange | null } {
+  return {
+    a: h.a_lines > 0 ? { from: h.a_start - 1, to: h.a_start - 1 + (h.a_lines - 1) } : null,
+    b: h.b_lines > 0 ? { from: h.b_start - 1, to: h.b_start - 1 + (h.b_lines - 1) } : null,
+  };
+}

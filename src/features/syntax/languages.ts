@@ -7,7 +7,7 @@
 export const DEFAULT_LANGUAGE = "plaintext";
 
 export const SYNTAX_LANGUAGES: { id: string; label: string }[] = [
-  { id: "plaintext", label: "Plain Text" },
+  { id: "plaintext", label: "Plain text" },
   { id: "auto", label: "Auto-detect" },
   { id: "javascript", label: "JavaScript" },
   { id: "typescript", label: "TypeScript" },

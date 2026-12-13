@@ -1,58 +1,37 @@
-/* spans both grid columns under the editors */
-.controls-row-wrap {
-  grid-column: 1 / -1;        /* <-- key: full width across the grid */
+/* ---------- Action row under the editors ---------- */
+.actions{
   display: flex;
-  justify-content: center;     /* center the inner controls block */
-}
-
-.controls {
-  display: flex;
-  flex-direction: column;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
-  margin: 12px 0 8px;
 }
+.actions-spacer{ flex: 1; }
+.actions > .check{ color: var(--text); margin-right: 4px; }
 
-.controls-row {
-  display: flex;
-  justify-content: center;
-  gap: 12px;
+.status{
+  margin-left: 4px;
+  color: var(--text-muted);
+  min-width: 0;
 }
+.status-error{ color: var(--danger); }
 
-/* shared button styles */
-.btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  border-radius: 10px;
-  border: none;
-  cursor: pointer;
-  font-weight: 600;
-  transition: transform 120ms ease, filter 120ms ease, opacity 120ms ease;
+/* ---------- Options menu ---------- */
+.menu-wrap{ position: relative; }
+.menu{
+  position: absolute; right: 0; top: calc(100% + 6px);
+  z-index: 20;
+  width: 300px;
+  padding: 12px;
+  display: flex; flex-direction: column; gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-pop);
 }
-
-.btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+.menu-row{
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
 }
-
-/* primary (Run Diff) */
-.btn-primary {
-  background: var(--btn-primary-bg);
-  color: var(--btn-primary-fg);
-}
-.btn-primary:hover:not(:disabled) {
-  filter: brightness(1.05);
-  transform: translateY(-1px);
-}
-
-/* secondary (Reset) */
-.btn-secondary {
-  background: var(--btn-secondary-bg);
-  color: var(--btn-secondary-fg);
-}
-.btn-secondary:hover:not(:disabled) {
-  filter: brightness(1.05);
-  transform: translateY(-1px);
+.dot{
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--accent);
 }

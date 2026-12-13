@@ -2,13 +2,14 @@
 // Pure (React-free) logic behind the recent-diffs history, so it can be tested
 // directly. The React provider in recent-diffs.tsx is a thin wrapper.
 import type { DiffResult } from "../types/diff";
+import type { CompareOptions } from "../features/diff/compare-options.ts";
 
 export type RecentDiffMeta = {
   id: string;                // uuid-ish (kept for UI keys)
   hash: string;              // deterministic fingerprint of rendered diff
   createdAt: number;         // Date.now()
-  aLabel: string;            // e.g., "Original"
-  bLabel: string;            // e.g., "New"
+  aLabel: string;            // e.g., "Before"
+  bLabel: string;            // e.g., "After"
   aPreview?: string;         // optional first line / snippet
   bPreview?: string;
   hunksCount: number;        // quick glance
@@ -19,12 +20,16 @@ export type RecentDiffEntry = {
   result: DiffResult;
   aText?: string;
   bText?: string;
+  /** Options the result was produced with. Absent on entries saved before
+   *  options existed; read it through normalizeOptions(). */
+  options?: CompareOptions;
 };
 
 export type NewRecentDiff = {
   result: DiffResult;
   aText?: string;
   bText?: string;
+  options?: CompareOptions;
   meta?: Partial<Pick<RecentDiffMeta, "aLabel" | "bLabel" | "aPreview" | "bPreview">>;
 };
 
@@ -54,21 +59,22 @@ export function buildEntry(
   id: string,
   now: number,
 ): RecentDiffEntry {
-  const { result, aText, bText, meta } = entry;
+  const { result, aText, bText, options, meta } = entry;
   return {
     meta: {
       id,
       hash,
       createdAt: now,
       hunksCount: (result?.hunks ?? []).length,
-      aLabel: meta?.aLabel ?? "Original",
-      bLabel: meta?.bLabel ?? "New",
+      aLabel: meta?.aLabel ?? "Before",
+      bLabel: meta?.bLabel ?? "After",
       aPreview: meta?.aPreview ?? derivePreview(aText, result),
       bPreview: meta?.bPreview ?? derivePreview(bText, result),
     },
     result,
     aText,
     bText,
+    ...(options ? { options } : {}),
   };
 }
 

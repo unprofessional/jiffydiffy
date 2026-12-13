@@ -1,5 +1,5 @@
 // src/features/diff/run-gate.ts
-// Why "Run Diff" is (un)available — surfaced as the button's tooltip.
+// Why Compare is (un)available. Shown as the status line next to the button.
 
 export type RunBlock = "empty" | "identical" | "unchanged" | null;
 
@@ -11,7 +11,7 @@ export function runBlockReason(left: string, right: string, locked: boolean): Ru
 }
 
 export const RUN_BLOCK_MESSAGE: Record<Exclude<RunBlock, null>, string> = {
-  empty: "Paste text into both panes to compare",
-  identical: "Both panes are identical — nothing to diff",
-  unchanged: "No changes since last run",
+  empty: "Add text to both sides to compare.",
+  identical: "Both sides are the same.",
+  unchanged: "Up to date. Edit either side or change an option to compare again.",
 };

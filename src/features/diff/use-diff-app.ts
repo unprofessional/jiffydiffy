@@ -7,11 +7,9 @@ import { useRecentDiffs } from "../../state/recent-diffs";
 import { buildLineMapAtoB, invertMap } from "./line-map";
 import { useDiffRunLock } from "../../hooks/use-diff-run-lock";
 import { runBlockReason } from "./run-gate";
-
-// Pull example sources as raw text
-// If TS complains, add: src/types/raw-import.d.ts -> `declare module '*?raw' { const s: string; export default s }`
-// import EX_BEFORE from "../../examples/before.ts?raw";
-// import EX_AFTER from "../../examples/after.ts?raw";
+import {
+  DEFAULT_COMPARE_OPTIONS, normalizeOptions, toDiffOptions, type CompareOptions,
+} from "./compare-options";
 
 const INITIAL_LEFT = '';
 const INITIAL_RIGHT = '';
@@ -23,8 +21,11 @@ export function useDiffApp() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [options, setOptions] = useState<CompareOptions>(DEFAULT_COMPARE_OPTIONS);
+
   const { add, items } = useRecentDiffs();
-  const { isLocked, noteRun, clearLock } = useDiffRunLock({ left, right });
+  // Options are part of both run snapshots: changing one re-enables Compare.
+  const { isLocked, noteRun, clearLock } = useDiffRunLock({ left, right, options });
 
   const leftApi = useRef<EditorApi | null>(null);
   const rightApi = useRef<EditorApi | null>(null);
@@ -50,18 +51,20 @@ export function useDiffApp() {
   async function runDiff(): Promise<DiffResult | null> {
     const snapLeft = left;
     const snapRight = right;
+    const snapOptions = options;
     setLoading(true);
     setError(null);
     try {
-      const res = await invokeDiff(snapLeft, snapRight, { context_lines: 2 });
+      const res = await invokeDiff(snapLeft, snapRight, toDiffOptions(snapOptions));
       setDiff(res);
       setCurrentHunk(0);
-      noteRun({ left: snapLeft, right: snapRight });
+      noteRun({ left: snapLeft, right: snapRight, options: snapOptions });
       void add({
         result: res,
         aText: snapLeft,
         bText: snapRight,
-        meta: { aLabel: "Original", bLabel: "New" }, // match the editor labels
+        options: snapOptions,
+        meta: { aLabel: "Before", bLabel: "After" }, // match the editor labels
       });
       return res;
     } catch (e: any) {
@@ -89,11 +92,15 @@ export function useDiffApp() {
     if (!hit) return;
     if (typeof hit.aText === "string") setLeft(hit.aText);
     if (typeof hit.bText === "string") setRight(hit.bText);
+    // Entries saved before options existed ran with the defaults.
+    const restored = normalizeOptions(hit.options);
+    setOptions(restored);
     setDiff(hit.result);
+    setError(null);
     setCurrentHunk(0);
-    // The restored result already reflects the restored text.
+    // The restored result already reflects the restored text and options.
     if (typeof hit.aText === "string" && typeof hit.bText === "string") {
-      noteRun({ left: hit.aText, right: hit.bText });
+      noteRun({ left: hit.aText, right: hit.bText, options: restored });
     }
   }
 
@@ -115,6 +122,7 @@ export function useDiffApp() {
     // state
     left, right, setLeft, setRight,
     diff, loading, error, currentHunk, linkScroll, setLinkScroll,
+    options, setOptions,
     ghostA, setGhostA, ghostB, setGhostB,
     // refs
     leftApi, rightApi,

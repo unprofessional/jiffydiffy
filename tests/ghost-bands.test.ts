@@ -9,6 +9,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   ghostBand,
+  hunkGhostRanges,
   type BandMetrics,
 } from "../src/features/diff/ghost-bands.ts";
 
@@ -81,5 +82,17 @@ describe("ghostBand", () => {
   it("returns null for inverted ranges and empty buffers", () => {
     assert.equal(ghostBand({ from: 2, to: 1 }, m()), null);
     assert.equal(ghostBand({ from: 0, to: 0 }, m({ lineCount: 0 })), null);
+  });
+});
+
+describe("change line ranges", () => {
+  it("should convert 1-based starts and counts to inclusive 0-based ranges", () => {
+    assert.deepEqual(hunkGhostRanges({ a_start: 8, a_lines: 3, b_start: 8, b_lines: 4 }),
+      { a: { from: 7, to: 9 }, b: { from: 7, to: 10 } });
+  });
+
+  it("should give no range for an empty side", () => {
+    assert.deepEqual(hunkGhostRanges({ a_start: 3, a_lines: 0, b_start: 4, b_lines: 2 }),
+      { a: null, b: { from: 3, to: 4 } });
   });
 });

@@ -11,6 +11,8 @@ export function TextAreaRuler({
   taRef,
   rulerRef,
   ghostRef,
+  inputId,
+  placeholder,
   value,
   onChange,
   logicalLines,
@@ -19,13 +21,14 @@ export function TextAreaRuler({
   lineHeights,
   rowPx,
   padY,
-  // NEW:
   highlight = true,
   language = "auto",
 }: {
   taRef: RefLike<HTMLTextAreaElement>;
   rulerRef: RefLike<HTMLDivElement>;
   ghostRef: RefLike<HTMLDivElement>;
+  inputId?: string;
+  placeholder?: string;
   value: string;
   onChange: (v: string) => void;
   logicalLines: string[];
@@ -74,7 +77,9 @@ export function TextAreaRuler({
 
       <textarea
         ref={taRef as any}
+        id={inputId}
         className="ln-textarea"
+        placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         spellCheck={false}

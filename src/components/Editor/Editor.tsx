@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useEffect,
+  useId,
 } from "react";
 import { EditorHeader } from "./EditorHeader";
 import { LineNumbersGutter } from "./LineNumbersGutter";
@@ -28,25 +29,17 @@ type GhostRange = { from: number; to: number }; // inclusive
 export const Editor = forwardRef(function Editor(
   {
     label,
+    placeholder,
     value,
     onChange,
-    // header controls
-    linkScroll = false,
-    onToggleLinkScroll,
-    onPrevChange,
-    onNextChange,
     // cross-pane coordination
     onScrollLines,
     ghostRanges = [],
   }: {
     label: string;
+    placeholder?: string;
     value: string;
     onChange: (v: string) => void;
-
-    linkScroll?: boolean;
-    onToggleLinkScroll?: () => void;
-    onPrevChange?: () => void;
-    onNextChange?: () => void;
 
     onScrollLines?: (info: {
       topLine: number;
@@ -63,6 +56,7 @@ export const Editor = forwardRef(function Editor(
   const gutRef = useRef<HTMLDivElement>(null);
   const rulerRef = useRef<HTMLDivElement>(null);
   const ghostRef = useRef<HTMLDivElement>(null);
+  const inputId = useId();
 
   // ---- Derived content
   const logicalLines = useMemo(() => value.split("\n"), [value]);
@@ -176,10 +170,9 @@ export const Editor = forwardRef(function Editor(
     <div className="editor mono">
       <EditorHeader
         label={label}
-        linkScroll={linkScroll}
-        onToggleLinkScroll={onToggleLinkScroll}
-        onPrevChange={onPrevChange}
-        onNextChange={onNextChange}
+        lineCount={logicalLines.length}
+        isEmpty={value.length === 0}
+        inputId={inputId}
       />
 
       <div className="editor-body">
@@ -194,6 +187,8 @@ export const Editor = forwardRef(function Editor(
           taRef={taRef}
           rulerRef={rulerRef}
           ghostRef={ghostRef}
+          inputId={inputId}
+          placeholder={placeholder}
           value={value}
           onChange={onChange}
           logicalLines={logicalLines}

@@ -1,140 +1,94 @@
-/* ---------- Diff containers ---------- */
-
-/* Inherit font scale from AppShell -> apply to DiffView */
-.diff-pane{
-  /* match Editor’s math (driven by FontScaleProvider) */
-  --mono-size: var(--code-font, 13px);
-  --mono-line: var(--editor-row); /* bridged in editor.css */
-
-  /* ensure these exist */
-  --editor-pad-x: var(--editor-pad-x, 10px);
-  --gutter-bg: var(--gutter-bg, #0f0f0f);
-  --gutter-border: var(--gutter-border, #0000);
-  --gutter-fg: var(--gutter-fg, #999);
+/* ---------- Results ---------- */
+.results-empty{
+  padding: 40px 0;
+  border-top: 1px solid var(--border);
+  text-align: center;
+  color: var(--text-muted);
 }
 
-/* set base mono metrics everywhere under diff */
-.diff-pane,
-.diff-pane .row,
-.diff-pane .cell,
-.diff-pane .gA,
-.diff-pane .gB{
-  font-family: var(--mono-font, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace);
-  font-size: var(--mono-size);
-  line-height: var(--mono-line);
-}
+.results{ display: flex; flex-direction: column; gap: 12px; }
 
-.diff-wrap{
-  font-family: var(--mono-font);
-  border:1px solid #333;
-  border-radius:6px;
-  overflow:hidden;
+.results-head{
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
 }
-.diff-header{
-  background:#222; color:#fff; padding:6px 10px; font-weight:600;
-}
-@media (prefers-color-scheme: dark){
-  .diff-header{ background:#1c1c1c; color:#fff; }
-}
+.results-count{ font-size: 1.07em; font-weight: 600; }
+.stat{ color: var(--text-muted); white-space: nowrap; }
+.stat-add{ color: var(--add-fg); }
+.stat-del{ color: var(--del-fg); }
 
-/* ---------- Two-pane layout (A | B) ---------- */
-.two-pane{ background:transparent; }
+.stepper{ display: inline-flex; align-items: center; gap: 4px; }
+.stepper-label{ padding: 0 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
-/* rows & cells use the same mono style as editors */
+.changes{ display: flex; flex-direction: column; gap: 12px; }
+
+/* ---------- One change ---------- */
+.change{
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface);
+}
+.change[data-active]{ border-color: var(--accent-border); }
+
+.change-head{
+  height: 34px;
+  display: flex; align-items: center; gap: 8px;
+  padding: 0 12px 0 6px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+}
+.change[data-active] .change-head{ background: var(--accent-soft); }
+.change-title{ font-weight: 600; }
+.change-range{ color: var(--text-muted); }
+
+.change-body{ padding: 2px 0; }
+
+/* line number | sign | text   (Before)   line number | sign | text   (After) */
 .row{
-  display:grid;
-  grid-template-columns: 56px 1fr 56px 1fr; /* A-gutter | A-text | B-gutter | B-text */
-  gap:0;
+  display: grid;
+  grid-template-columns: 48px 18px minmax(0, 1fr) 48px 18px minmax(0, 1fr);
   font-family: var(--mono-font);
   font-size: var(--mono-size);
-  line-height: var(--mono-line);
-  white-space: pre-wrap;
-  align-items: stretch;
+  line-height: var(--editor-row);
 }
-.row + .row{ border-top:1px solid rgba(128,128,128,.25); }
-
-/* gutters (line numbers) */
-.gA,.gB{
-  display:flex; align-items:center; justify-content:flex-end;
+.row .num{
+  padding-right: 8px;
+  text-align: right;
+  color: var(--text-faint);
   font-variant-numeric: tabular-nums;
-  padding:0 var(--editor-pad-x); min-width:48px;
-  background: var(--gutter-bg);
-  border-right:1px solid var(--gutter-border);
-  color: var(--gutter-fg);
-  font-size: calc(var(--mono-size) * .95);
+  user-select: none;
+}
+.row .sign{ text-align: center; color: var(--text-faint); user-select: none; }
+.row .text{
+  padding-right: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  min-width: 0;
+}
+.row > :nth-child(4){ border-left: 1px solid var(--border); }
+
+.row .del{ background: var(--del-bg); color: var(--del-fg); }
+.row .ins{ background: var(--add-bg); color: var(--add-fg); }
+.row .gap{
+  background: repeating-linear-gradient(135deg, var(--gap-a) 0 6px, var(--gap-b) 6px 12px);
 }
 
-/* cells */
-.cell{ display:block; padding:4px var(--editor-pad-x); }
-
-/* equal */
-.equal .cellA,.equal .cellB{ background: var(--eq-bg); color: var(--eq-fg); }
-
-/* delete */
-.delete .cellA{ background: var(--del-bg); color: var(--del-fg); }
-.delete .cellB{ background: transparent; }
-
-/* insert */
-.insert .cellB{ background: var(--ins-bg); color: var(--ins-fg); }
-.insert .cellA{ background: transparent; }
-
-/* replace pair */
-.replace .cellA{ background: var(--del-bg); color: var(--del-fg); }
-.replace .cellB{ background: var(--ins-bg); color: var(--ins-fg); }
-
-/* ---------- word-level tokens ---------- */
-/* Inherit exact metrics from the row/cell so wrapping matches */
+/* ---------- Word-level highlights ---------- */
 .tokens,
 .token-del,
-.token-ins {
+.token-ins{
   font: inherit;
   line-height: inherit;
   white-space: inherit;
   word-break: inherit;
   tab-size: inherit;
 }
-
-/* tint & slight padding */
-.token-del{ background: var(--token-del); border-radius:2px; padding:0 1px; }
-.token-ins{ background: var(--token-ins); border-radius:2px; padding:0 1px; }
-
-/* subtle vertical divider between panes */
-.row > :nth-child(3){ border-left:1px solid rgba(128,128,128,.25); }
-
-/* ---------- Diff view basics ---------- */
-.diff-view{
-  display:flex;
-  flex-direction:column;
-  gap:8px;
-}
-.hunk{
-  border:1px solid var(--panel-border-muted);
-  border-radius:6px;
-  overflow:hidden;
-  background:var(--hunk-bg);
-}
-.hunk.active{
-  box-shadow: 0 0 0 2px #2d7ef733 inset;
-}
-.hunk-header{
-  display:flex;
-  align-items:center;
-  gap:8px;
-  padding:6px 8px;
-  background:var(--hunk-header-bg);
-}
-.hunk-title{
-  flex:1;
-  font-weight:600;
-  cursor:pointer;
-}
-.hunk-body{
-  max-height: 360px;
-  overflow:auto;
-  background:var(--hunk-body-bg);
-  padding:6px 8px;
-}
-.hline{ margin:0; white-space:pre-wrap; }
-.hline.op-insert{ background: var(--ins-bg); }
-.hline.op-delete{ background: var(--del-bg); }
-.hline.op-equal { background:transparent; }
+.token-del,
+.token-ins{ border-radius: 2px; padding: 0 1px; }
+.token-del{ background: var(--del-word); }
+.token-ins{ background: var(--add-word); }

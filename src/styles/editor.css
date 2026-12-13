@@ -7,31 +7,36 @@
 
   display: grid;
   grid-template-rows: auto 1fr;
-  gap: 6px;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface);
+}
+.editor:focus-within {
+  border-color: var(--accent-border);
 }
 
-/* header */
+/* header: "Before          10 lines" (UI font, not mono) */
 .editor-header {
+  height: 34px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  font-size: 12px;
-  opacity: 0.8;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--ui-family);
+  font-size: var(--ui-font, 14px);
+  line-height: 1;
 }
+.editor-label { font-weight: 600; }
+.editor-meta { color: var(--text-muted); font-size: .93em; }
 
 /* Editor body */
 .editor-body {
   display: grid;
   grid-template-columns: 44px 1fr;
   gap: 0;
-  border: 1px solid var(--panel-border);
-  border-radius: 6px;
-  overflow: hidden;
-  background: var(--panel-bg);
   height: var(--editor-h);
 }
 
@@ -44,8 +49,9 @@
 
 /* --------- Gutter --------- */
 .ln-gutter {
-  background: var(--gutter-bg);
-  color: var(--gutter-fg);
+  background: var(--surface);
+  color: var(--text-faint);
+  text-align: right;
   font-family: var(
     --mono-font,
     ui-monospace,
@@ -97,7 +103,7 @@
   /* Let highlight layer show through + keep caret visible */
   background: transparent;
   color: transparent;
-  caret-color: var(--editor-fg);
+  caret-color: var(--text);
 
   white-space: pre-wrap;
   word-break: break-word;
@@ -142,33 +148,16 @@
 }
 
 .ln-textarea::selection {
-  background: #2d7ef733;
+  background: var(--selection);
+}
+.ln-textarea::placeholder {
+  color: var(--text-faint);
+  opacity: 1;
 }
 
-/* header actions */
-.editor-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.editor-actions .spacer {
-  width: 6px;
-}
-
-.link-btn,
-.nav-btn,
-.collapse-btn,
-.jump-btn {
-  font: inherit;
-  border: 1px solid #5555;
-  background: transparent;
-  padding: 2px 6px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-.link-btn.active {
-  background: #2d7ef733;
-  border-color: #2d7ef7aa;
+/* plain-text mode: the ruler draws the visible text */
+.ln-ruler {
+  color: var(--text);
 }
 
 /* ghost highlights over text area */
