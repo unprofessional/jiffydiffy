@@ -1,6 +1,6 @@
 # UI redesign: plain language, less chrome
 
-Status: **proposal, awaiting design review**. No code or styles have changed yet.
+Status: **design approved** (review on PR #13). Implementation comes next, in its own PR.
 
 ## Goal
 
@@ -31,7 +31,7 @@ Seen in the running app on develop (`7c6a3e2`), dark and light mode, empty and w
 | 9 | After a run, "Run Diff" greys out with no visible reason (the reason is only in a tooltip) | `Controls.tsx` |
 | 10 | The change header wraps onto three lines (collapse arrow, title, "Jump") | `DiffView.tsx`, `diff.css` |
 | 11 | Result line numbers run into the text (`1The quick…`) | `diff.css` |
-| 12 | **Light mode is broken:** `.app-shell` hard-codes `background: #0b0e12`, so the title and labels disappear. The highlight.js theme is always dark (`github-dark-dimmed`), even over white editors | `app-shell.css`, `AppShell.tsx` |
+| 12 | **Light mode is broken:** `.app-shell` and `.topbar` both hard-code `background: #0b0e12`, so the title and labels disappear and the toolbar stays dark over a light shell. The highlight.js theme is always dark (`github-dark-dimmed`), even over white editors | `app-shell.css:10`, `topbar.css:12`, `AppShell.tsx` |
 | 13 | Ignore case, ignore whitespace and context lines are supported by the engine but can't be set from the UI (context is hard-coded to 2) | `use-diff-app.ts`, `diff.service.ts` |
 
 ## Terminology
@@ -84,14 +84,16 @@ Seen in the running app on develop (`7c6a3e2`), dark and light mode, empty and w
   - Status strings: "Add text to both sides to compare." / "Up to date. Edit either side to compare again." / "Comparing…" / the error message.
 - **Results header:** the change count and labelled stats, the Lines/Words switch, the Change N of M stepper, and Collapse all.
 - **Change cards:** a single 32px header row (chevron, "Change N", line ranges, "Show in editors"). Rows have a line-number column, a `+`/`−` column and the text. Pure insertions or deletions show a hatched empty cell on the other side.
-- **Options menu (new):** Ignore upper/lower case, Ignore spaces and tabs, Lines of context around changes (0–5, default 2). These map onto the existing `DiffOptions`. Changing an option counts as a new run for the run lock, which `sameRun` already handles.
+- **Options menu (new):** Ignore upper/lower case, Ignore spaces and tabs, Lines of context around changes (0–5, default 2). These map onto the existing `DiffOptions`.
+  - **Run-lock wiring:** `sameRun` already compares canonicalized options, but neither snapshot carries any today. `useDiffRunLock({ left, right })` and `noteRun({ left, right })` in `use-diff-app.ts` must both include the current options, or changing an option won't re-enable Compare.
+  - **History:** entries don't record the options used. Add an optional `options` field to each entry and restore it in `openFromHistory` (which also calls `noteRun`), so a restored result is locked against the options that produced it. Older entries without the field fall back to the defaults, so `STORAGE_KEY` can stay at `v3`.
 
 ## Visual
 
 - One neutral palette per theme with a single blue accent. Diff red and green are kept, with `+`/`−` marks added.
 - 6px control radius, 8px panel radius, 1px borders, no shadows except on floating panels (History, Options).
 - Line icons (inline stroke SVG) replace every emoji.
-- Fix light mode: drop the hard-coded shell background and route every colour through `tokens.css`. Load the highlight.js theme per colour scheme (`github` for light, `github-dark-dimmed` for dark).
+- Fix light mode: drop the hard-coded backgrounds in `app-shell.css` and `topbar.css`, and route every colour through `tokens.css`. Load the highlight.js theme per colour scheme (`github` for light, `github-dark-dimmed` for dark).
 
 ## Mockups
 
@@ -107,19 +109,20 @@ Out of scope: changes to the diff engine, opening files from disk (`cmd_diff_pat
 
 `TopBar.tsx`, `Controls.tsx`, `DiffView.tsx`, `Editor/EditorHeader.tsx`, `Sidebar/Sidebar.tsx` (to become a History panel), `Layout/AppShell.tsx`, `App.tsx`, `Icons.tsx`, `use-diff-app.ts` (options state), `recent-diffs-store.ts` (labels; the stored format is unchanged), and all of `src/styles/`.
 
-`STORAGE_KEY` for recents stays at `v3`, because only how entries are displayed changes.
+`STORAGE_KEY` for recents stays at `v3`. The only data change is the optional `options` field, which older entries simply lack.
 
 ## Acceptance
 
-- None of these strings appear anywhere in the UI: "hunk", "diff" (except the product name), `A:`/`B:` ranges, or emoji.
+- None of these strings appear anywhere in the UI: "hunk", "diff" (except the product name, and engine error text, which the status line shows verbatim), `A:`/`B:` ranges, or emoji.
 - Every control has a visible label, or an `aria-label` plus a tooltip if it's icon-only.
 - Light and dark themes both pass a 4.5:1 text-contrast check.
 - Everything fits without horizontal scroll at a 1024px-wide window.
-- Existing tests stay green (`pnpm test:all`). Add tests for any new pure logic (options → `DiffOptions` mapping, history entry labels).
+- Changing an option re-enables Compare. Re-opening a history entry locks Compare against the options that produced it.
+- Existing tests stay green (`pnpm test:all`). Add tests for any new pure logic (options → `DiffOptions` mapping, run-lock snapshots with options, history entry labels and the `options` fallback).
 
-## Open questions for review
+## Decisions (from design review)
 
-1. "Before / After" or "Original / Changed"?
-2. Should the Options menu ship in this pass, or as a follow-up?
-3. History as a slide-over panel, or as a narrower docked panel that can be pinned open?
-4. Should "Show in editors" scroll only, or also briefly highlight the lines (the current hover band)?
+1. **Before / After.** It's a familiar pair and reads in a clear direction.
+2. **Options ships in this pass.** Its run-lock wiring touches `use-diff-app.ts` anyway.
+3. **History is a slide-over panel for v1.** A pinned panel can come later if usage calls for it.
+4. **"Show in editors" scrolls and briefly highlights the lines,** reusing the existing hover band. A scroll alone can be hard to notice when the nearby text looks similar.
