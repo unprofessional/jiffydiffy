@@ -2,6 +2,9 @@
 
 export type ATok = { t: string; del?: boolean };
 export type BTok = { t: string; ins?: boolean };
+/** The Compare options that change which words count as the same. */
+export type WordDiffOptions = { ignoreCase?: boolean; ignoreWhitespace?: boolean };
+
 export type WordDiff = {
   aTokens: ATok[];
   bTokens: BTok[];
@@ -22,25 +25,42 @@ export function tokenize(s: string): string[] {
   return s.split(/(\s+)/).filter((t) => t.length > 0);
 }
 
-export function wordDiff(aText: string, bText: string, maxCells = MAX_DP_CELLS): WordDiff {
+const isSpace = (t: string) => /^\s+$/.test(t);
+
+/**
+ * Word-level diff of one line pair. With `opts`, tokens are matched the way
+ * the engine matched the lines: ignoring case and/or treating any two
+ * whitespace runs as the same. Output tokens always keep their own text.
+ */
+export function wordDiff(
+  aText: string,
+  bText: string,
+  opts: WordDiffOptions = {},
+  maxCells = MAX_DP_CELLS,
+): WordDiff {
   const A = tokenize(aText), B = tokenize(bText);
+  const key = (t: string) =>
+    opts.ignoreWhitespace && isSpace(t) ? " " : opts.ignoreCase ? t.toLowerCase() : t;
+  const KA = A.map(key), KB = B.map(key);
   const aTokens: ATok[] = [];
   const bTokens: BTok[] = [];
 
   // Common prefix/suffix are always part of some LCS, so trimming them is
   // exact and shrinks the DP for the typical "one word changed" line.
   let pre = 0;
-  while (pre < A.length && pre < B.length && A[pre] === B[pre]) pre++;
+  while (pre < A.length && pre < B.length && KA[pre] === KB[pre]) pre++;
   let suf = 0;
   while (
     suf < A.length - pre && suf < B.length - pre &&
-    A[A.length - 1 - suf] === B[B.length - 1 - suf]
+    KA[A.length - 1 - suf] === KB[B.length - 1 - suf]
   ) suf++;
 
   for (let k = 0; k < pre; k++) { aTokens.push({ t: A[k] }); bTokens.push({ t: B[k] }); }
 
   const a = A.slice(pre, A.length - suf);
   const b = B.slice(pre, B.length - suf);
+  const ka = KA.slice(pre, A.length - suf);
+  const kb = KB.slice(pre, B.length - suf);
   const m = a.length, n = b.length;
   const exact = (m + 1) * (n + 1) <= maxCells;
 
@@ -52,14 +72,14 @@ export function wordDiff(aText: string, bText: string, maxCells = MAX_DP_CELLS):
     const dp = new Uint32Array((m + 1) * w);
     for (let i = m - 1; i >= 0; i--) {
       for (let j = n - 1; j >= 0; j--) {
-        dp[i * w + j] = a[i] === b[j]
+        dp[i * w + j] = ka[i] === kb[j]
           ? dp[(i + 1) * w + j + 1] + 1
           : Math.max(dp[(i + 1) * w + j], dp[i * w + j + 1]);
       }
     }
     let i = 0, j = 0;
     while (i < m && j < n) {
-      if (a[i] === b[j]) {
+      if (ka[i] === kb[j]) {
         aTokens.push({ t: a[i] });
         bTokens.push({ t: b[j] });
         i++; j++;
@@ -77,6 +97,12 @@ export function wordDiff(aText: string, bText: string, maxCells = MAX_DP_CELLS):
 
   for (let k = A.length - suf; k < A.length; k++) aTokens.push({ t: A[k] });
   for (let k = B.length - suf; k < B.length; k++) bTokens.push({ t: B[k] });
+
+  // When spacing is ignored, a whitespace run is never itself a change.
+  if (opts.ignoreWhitespace) {
+    for (const t of aTokens) if (t.del && isSpace(t.t)) delete t.del;
+    for (const t of bTokens) if (t.ins && isSpace(t.t)) delete t.ins;
+  }
 
   return { aTokens, bTokens, exact };
 }

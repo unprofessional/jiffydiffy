@@ -109,11 +109,37 @@ describe("word-level diff", () => {
   });
 
   it("should fall back to marking the changed middle wholesale over budget", () => {
-    const { aTokens, bTokens, exact } = wordDiff("keep x y keep", "keep y x keep", 4);
+    const { aTokens, bTokens, exact } = wordDiff("keep x y keep", "keep y x keep", {}, 4);
     assert.equal(exact, false);
     assert.deepEqual(aTokens.map((t) => [t.t, !!t.del]), [
       ["keep", false], [" ", false], ["x", true], [" ", true], ["y", true], [" ", false], ["keep", false],
     ]);
     assert.equal(bTokens.filter((t) => t.ins).map((t) => t.t).join(""), "y x");
+  });
+});
+
+describe("word highlights follow the Compare options", () => {
+  const marked = (r: ReturnType<typeof wordDiff>) => ({
+    del: r.aTokens.filter((t) => t.del).map((t) => t.t),
+    ins: r.bTokens.filter((t) => t.ins).map((t) => t.t),
+  });
+
+  it("should not mark case-only differences when ignoring case", () => {
+    const a = "**Real comparisons** should change";
+    const b = "**real comparisons** may change";
+    assert.deepEqual(marked(wordDiff(a, b)), { del: ["**Real", "should"], ins: ["**real", "may"] });
+    const r = wordDiff(a, b, { ignoreCase: true });
+    assert.deepEqual(marked(r), { del: ["should"], ins: ["may"] });
+    assert.equal(r.bTokens.map((t) => t.t).join(""), b, "tokens keep their own casing");
+  });
+
+  it("should not mark spacing differences when ignoring spaces and tabs", () => {
+    const r = wordDiff("  keep\tthis  old", "keep this new  ", { ignoreWhitespace: true });
+    assert.deepEqual(marked(r), { del: ["old"], ins: ["new"] });
+  });
+
+  it("should still mark spacing by default", () => {
+    const r = wordDiff("a  b", "a b");
+    assert.deepEqual(marked(r), { del: ["  "], ins: [" "] });
   });
 });

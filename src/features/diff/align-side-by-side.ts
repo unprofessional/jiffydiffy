@@ -29,10 +29,10 @@ export function alignHunk(h: Hunk): AlignedHunk {
 
   while (i < lines.length) {
     if (lines[i].op === "equal") {
-      const text = lines[i].text;
+      const { text, b_text } = lines[i];
       rows.push({
         left:  { text, op: "equal", ln: aLn++ },
-        right: { text, op: "equal", ln: bLn++ },
+        right: { text: b_text ?? text, op: "equal", ln: bLn++ },
       });
       i++;
       continue;

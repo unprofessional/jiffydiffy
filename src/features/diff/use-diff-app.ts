@@ -11,6 +11,8 @@ import {
   DEFAULT_COMPARE_OPTIONS, normalizeOptions, toDiffOptions, type CompareOptions,
 } from "./compare-options";
 
+export type Compared = { aText?: string; options: CompareOptions };
+
 const INITIAL_LEFT = '';
 const INITIAL_RIGHT = '';
 
@@ -18,6 +20,11 @@ export function useDiffApp() {
   const [left, setLeft] = useState(INITIAL_LEFT);
   const [right, setRight] = useState(INITIAL_RIGHT);
   const [diff, setDiff] = useState<DiffResult | null>(null);
+  // What the result on screen was made from: the Before text (for whole-text
+  // stats) and the options (so word highlights match the way lines matched).
+  // Kept apart from the editors and the Options menu, which may have changed
+  // since.
+  const [compared, setCompared] = useState<Compared | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -57,6 +64,7 @@ export function useDiffApp() {
     try {
       const res = await invokeDiff(snapLeft, snapRight, toDiffOptions(snapOptions));
       setDiff(res);
+      setCompared({ aText: snapLeft, options: snapOptions });
       setCurrentHunk(0);
       noteRun({ left: snapLeft, right: snapRight, options: snapOptions });
       void add({
@@ -70,6 +78,7 @@ export function useDiffApp() {
     } catch (e: any) {
       setError(String(e?.message ?? e));
       setDiff(null);
+      setCompared(null);
       return null;
     } finally {
       setLoading(false);
@@ -80,6 +89,7 @@ export function useDiffApp() {
     setLeft(INITIAL_LEFT);
     setRight(INITIAL_RIGHT);
     setDiff(null);
+    setCompared(null);
     setError(null);
     setCurrentHunk(0);
     setGhostA([]);
@@ -96,6 +106,7 @@ export function useDiffApp() {
     const restored = normalizeOptions(hit.options);
     setOptions(restored);
     setDiff(hit.result);
+    setCompared({ aText: hit.aText, options: restored });
     setError(null);
     setCurrentHunk(0);
     // The restored result already reflects the restored text and options.
@@ -121,7 +132,7 @@ export function useDiffApp() {
   return {
     // state
     left, right, setLeft, setRight,
-    diff, loading, error, currentHunk, linkScroll, setLinkScroll,
+    diff, compared, loading, error, currentHunk, linkScroll, setLinkScroll,
     options, setOptions,
     ghostA, setGhostA, ghostB, setGhostB,
     // refs

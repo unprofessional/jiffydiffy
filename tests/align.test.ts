@@ -102,3 +102,18 @@ describe("side-by-side alignment", () => {
     assert.equal(row.right.ln, 100);
   });
 });
+
+describe("unchanged lines matched by an ignore option", () => {
+  it("should show each side's own text when the engine sends b_text", () => {
+    const { rows } = alignHunk({
+      a_start: 1, a_lines: 2, b_start: 1, b_lines: 2,
+      lines: [
+        { op: "equal", text: "Run Compare", b_text: "run compare" },
+        { op: "equal", text: "same" },
+      ] as any,
+    });
+    assert.equal(rows[0].left!.text, "Run Compare");
+    assert.equal(rows[0].right!.text, "run compare");
+    assert.equal(rows[1].right!.text, "same", "no b_text: both sides are identical");
+  });
+});

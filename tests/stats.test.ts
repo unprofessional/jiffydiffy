@@ -2,7 +2,7 @@
 // Run: npm test   — or: node --test tests/stats.test.ts   (Node >= 22.18)
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { computeCoderStats, computeWriterStats, countWords } from "../src/features/diff/stats.ts";
+import { computeCoderStats, computeWriterStats, countLines, countWords } from "../src/features/diff/stats.ts";
 
 type Line = { op: "equal" | "delete" | "insert"; text: string };
 const one = (lines: Line[]) => ({
@@ -74,5 +74,46 @@ describe("word counting", () => {
   it("should count non-ASCII words and keep contractions whole", () => {
     assert.equal(countWords("naïve café don't 42"), 4);
     assert.equal(countWords("   "), 0);
+  });
+});
+
+describe("stats over the whole compared text", () => {
+  // Before has 9 lines; the change shows lines 2-9 with 4 replaced, so line 1
+  // sits outside the change. It is still unchanged text.
+  const before = ["intro", "", "keep", "Old one", "keep", "Old two", "keep", "", "Old three"].join("\n") + "\n";
+  const hunk = one([
+    { op: "equal", text: "" }, { op: "equal", text: "keep" },
+    { op: "delete", text: "Old one" }, { op: "insert", text: "New one" },
+    { op: "equal", text: "keep" },
+    { op: "delete", text: "Old two" }, { op: "insert", text: "New two" },
+    { op: "equal", text: "keep" }, { op: "equal", text: "" },
+    { op: "delete", text: "Old three" }, { op: "insert", text: "New three" },
+  ]);
+
+  it("should count lines the way the engine splits them", () => {
+    assert.equal(countLines(""), 0);
+    assert.equal(countLines("a"), 1);
+    assert.equal(countLines("a\n"), 1);
+    assert.equal(countLines("a\n\n"), 2);
+    assert.equal(countLines("a\r\nb\r\n"), 2);
+  });
+
+  it("should count unchanged lines outside the changes too", () => {
+    assert.equal(computeCoderStats(hunk).unchanged, 5, "without the text: only lines shown in changes");
+    const s = computeCoderStats(hunk, before);
+    assert.deepEqual([s.added, s.removed, s.unchanged], [3, 3, 6]);
+    assert.equal(s.similarityPct, 50);
+  });
+
+  it("should count unchanged words outside the changes too", () => {
+    const s = computeWriterStats(hunk, before);
+    // Before has 10 words; "Old" x3 are replaced by "New" x3.
+    assert.deepEqual([s.added, s.removed, s.unchanged], [3, 3, 7]);
+  });
+
+  it("should not count case-only word differences when ignoring case", () => {
+    const h = one([{ op: "delete", text: "Real change" }, { op: "insert", text: "real swap" }]);
+    const s = computeWriterStats(h, "Real change\n", { ignoreCase: true });
+    assert.deepEqual([s.added, s.removed, s.unchanged], [1, 1, 1]);
   });
 });

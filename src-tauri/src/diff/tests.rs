@@ -172,6 +172,26 @@ fn ignore_whitespace_still_renders_original_text() {
     let o = DiffOptions { ignore_whitespace: true, context_lines: 1, ..default_opts() };
     let h = build_hunks("  keep  me\nold\n", "keep me\nnew\n", &o);
     assert_eq!(h[0].lines[0].text, "  keep  me", "context shows original spacing");
+    assert_eq!(h[0].lines[0].b_text.as_deref(), Some("keep me"), "and B keeps its own spacing");
+}
+
+#[test]
+fn matched_lines_carry_after_text_only_when_it_differs() {
+    let o = DiffOptions { ignore_case: true, context_lines: 2, ..default_opts() };
+    let h = build_hunks("Same\nexact\nOld\n", "SAME\nexact\nNew\n", &o);
+    let eq: Vec<_> = h[0].lines.iter().filter(|l| matches!(l.op, LineOp::Equal)).collect();
+    assert_eq!(eq.len(), 2);
+    assert_eq!((eq[0].text.as_str(), eq[0].b_text.as_deref()), ("Same", Some("SAME")));
+    assert_eq!((eq[1].text.as_str(), eq[1].b_text.as_deref()), ("exact", None));
+    assert!(h[0].lines.iter().filter(|l| !matches!(l.op, LineOp::Equal)).all(|l| l.b_text.is_none()));
+}
+
+#[test]
+fn b_text_is_omitted_from_json_when_absent() {
+    let o = DiffOptions { ignore_case: true, context_lines: 1, ..default_opts() };
+    let h = build_hunks("A\nx\n", "a\ny\n", &o);
+    let json = serde_json::to_string(&h).unwrap();
+    assert_eq!(json.matches("b_text").count(), 1, "only the case-differing context line: {json}");
 }
 
 #[test]

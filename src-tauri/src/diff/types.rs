@@ -37,7 +37,15 @@ pub struct FileMeta {
 pub enum LineOp { Equal, Insert, Delete }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Line { pub op: LineOp, pub text: String }
+pub struct Line {
+    pub op: LineOp,
+    /// The line's text. For `Equal` lines this is the Before (A) side.
+    pub text: String,
+    /// After (B) text of an `Equal` line, sent only when it differs from
+    /// `text` — which happens when an ignore option made the lines match.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub b_text: Option<String>,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Hunk {
