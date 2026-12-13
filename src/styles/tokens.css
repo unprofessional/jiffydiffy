@@ -1,113 +1,91 @@
-/* ---------- Design tokens (easy to theme/tune later) ---------- */
+/* ---------- Design tokens ----------
+   Every colour in the app comes from here. Light is the default; dark
+   overrides it under prefers-color-scheme. Text colours are chosen for
+   at least 4.5:1 contrast on the surfaces they sit on. */
 :root{
-  /* UI font */
-  --ui-font: Inter, Avenir, Helvetica, Arial, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --ui-font-size: 16px;
-
-  /* Monospace used by editors + diff (DEFER to FontScaleProvider) */
+  /* Type */
+  --ui-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --mono-font: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   --mono-size: var(--code-font, 13px);
   --mono-line: var(--code-line-height, 1.55);
 
-  /* Editor sizing: exactly N lines visible */
+  /* Editor sizing: up to N lines, but never more than ~40% of the window */
   --editor-lines: 20;
   --editor-row: calc(var(--mono-size) * var(--mono-line)); /* px per line */
-  /* Padding used by textarea/ruler (must match in editor.css) */
-  --editor-pad-x: 8px;
+  --editor-pad-x: 8px;   /* textarea/ruler padding (must match editor.css) */
   --editor-pad-y: 6px;
-  --editor-h: calc(var(--editor-row) * var(--editor-lines) + (var(--editor-pad-y) * 2));
+  --editor-h: clamp(140px, 40vh, calc(var(--editor-row) * var(--editor-lines) + (var(--editor-pad-y) * 2)));
 
-  /* App colors */
-  --bg: #f6f6f6;
-  --fg: #0f0f0f;
+  /* Shape */
+  --radius-sm: 6px;
+  --radius: 8px;
+  --control-h: 32px;
 
-  /* Panels / borders */
-  --panel-bg: #ffffff;
-  --panel-border: #555;
-  --panel-border-muted: #4444;
+  /* Surfaces */
+  --bg: #f7f7f8;
+  --surface: #ffffff;
+  --surface-2: #f3f4f6;      /* headers, hovered rows */
+  --border: #e2e4e8;
+  --border-strong: #cfd3da;  /* control outlines */
 
-  /* Editor */
-  --editor-bg: #ffffff;
-  --editor-fg: #111111;
+  /* Text */
+  --text: #1c1f24;
+  --text-muted: #565c66;     /* labels, secondary text */
+  --text-faint: #69707a;     /* line numbers, placeholders */
 
-  /* Gutter (line numbers) */
-  --gutter-bg: #ececec;
-  --gutter-border: #ccc;
-  --gutter-fg: #333;
+  /* Accent */
+  --accent: #1f5fd1;
+  --accent-fg: #ffffff;
+  --accent-soft: #e8effc;
+  --accent-border: #b9cdf3;
+  --link: #1f5fd1;
+  --danger: #b42318;
+  --focus: #1f5fd1;
 
-  /* Diff colors */
-  --eq-bg: #f6f8fa;   --eq-fg: #24292e;
-  --del-bg: #ffeef0;  --del-fg: #b31d28;
-  --ins-bg: #e6ffed;  --ins-fg: #1a7f37;
+  /* Diff */
+  --add-bg: #e7f6ec;  --add-fg: #11632f;  --add-word: #b8e6c7;
+  --del-bg: #fdecec;  --del-fg: #a61b1b;  --del-word: #f6bcbc;
+  --gap-a: #f6f7f9;   --gap-b: #eef0f3;   /* hatched empty side */
 
-  /* Word token backgrounds */
-  --token-del: rgba(179,29,40,0.25);
-  --token-ins: rgba(26,127,55,0.25);
+  /* Editor overlays */
+  --ghost-bg: #ffd54a33;
+  --ghost-border: #d9a800a0;
+  --selection: #1f5fd133;
 
-  /* Ghost highlight over editor */
-  --ghost-bg: #ffd54a30;
-  --ghost-border: #ffcc00a0;
-
-  /* Buttons */
-  --btn-primary-bg: #16a34a; /* green */
-  --btn-primary-fg: #ffffff;
-  --btn-secondary-bg: #3f3f46; /* slate */
-  --btn-secondary-fg: #ffffff;
-
-  /* Topbar */
-  --switch-bg: #f5f6f8;
-  --switch-active-bg: #2d7ef71a;
-  --switch-active-fg: #0b65f0;
-
-  /* Hunk card */
-  --hunk-bg: #ffffff;
-  --hunk-header-bg: #f7f7f7;
-  --hunk-body-bg: #fafafa;
+  /* Floating panels */
+  --scrim: #11151b33;
+  --shadow-pop: 0 12px 32px #11151b26, 0 2px 6px #11151b14;
 }
 
 @media (prefers-color-scheme: dark){
   :root{
-    --bg:#2f2f2f; --fg:#f6f6f6;
+    --bg: #0f1115;
+    --surface: #13161b;
+    --surface-2: #181c23;
+    --border: #23272f;
+    --border-strong: #303641;
 
-    --panel-bg:#151515;
-    --panel-border:#444;
-    --panel-border-muted:#333;
+    --text: #e6e8eb;
+    --text-muted: #a1a8b3;
+    --text-faint: #8b929d;
 
-    --editor-bg:#0f0f0f;
-    --editor-fg:#e6e6e6;
+    --accent: #2f6fe0;
+    --accent-fg: #ffffff;
+    --accent-soft: #1a2436;
+    --accent-border: #3a5a96;
+    --link: #8ab4ff;
+    --danger: #ff8a80;
+    --focus: #6ea2ff;
 
-    --gutter-bg:#1e1e1e; --gutter-border:#30363d; --gutter-fg:#8b949e;
+    --add-bg: #14301f;  --add-fg: #9be9b4;  --add-word: #1f6b3a;
+    --del-bg: #3b1d22;  --del-fg: #ffb3ab;  --del-word: #7a2a33;
+    --gap-a: #14171c;   --gap-b: #191c22;
 
-    --eq-bg:#262b31; --eq-fg:#e6edf3;
-    --del-bg:#3a1e22; --del-fg:#ff7b72;
-    --ins-bg:#17361f; --ins-fg:#7ee787;
+    --ghost-bg: #ffd54a24;
+    --ghost-border: #ffcc0080;
+    --selection: #6ea2ff40;
 
-    --token-del: rgba(248,81,73,0.35);
-    --token-ins: rgba(46,160,67,0.35);
-
-    --switch-bg:#151515;
-    --switch-active-bg:#13407433;
-    --switch-active-fg:#7db4ff;
-
-    --hunk-bg:#0f0f0f;
-    --hunk-header-bg:#151515;
-    --hunk-body-bg:#111111;
+    --scrim: #00000066;
+    --shadow-pop: 0 12px 32px #00000080, 0 2px 6px #0000004d;
   }
-}
-
-/* Ensure token spans inherit exact mono metrics everywhere (diff + editors) */
-.tokens,
-.token-del,
-.token-ins {
-  font: inherit;
-  line-height: inherit;
-  white-space: inherit;
-  word-break: inherit;
-  tab-size: inherit;
-}
-
-.token-del,
-.token-ins {
-  padding: 0 1px;
-  border-radius: 2px;
 }

@@ -23,14 +23,14 @@ The diffing is a two-stage process:
    - Has a size limit: very long changed lines (e.g. minified code) get coarser highlights instead of freezing the UI.
 
 3. **UI (React + Tauri)**
-   - Side-by-side rendering:
-     - Original text (deletions marked)
-     - New text (insertions marked)
-   - Shows line numbers, hunk context, and inline highlights.
-   - **Coder / Writer stats:** lines or words added, removed and unchanged, plus a similarity score.
-   - **Recent diffs:** the last 5 runs are kept in the sidebar and survive restarts.
-   - **Linked scrolling** between the two panes, and jump-to-change navigation.
-   - **Run** is disabled while nothing has changed since the last run; its tooltip says why.
+   - Paste text into **Before** and **After**, then press **Compare** (⌘↵ / Ctrl+Enter).
+   - Each hunk is shown as a numbered **change** card, side by side: removed lines marked `−`, added lines marked `+`, with the changed words highlighted. **Show in editors** scrolls both sides to the change and highlights it.
+   - The results header shows lines (or words) added, removed and unchanged, plus a similarity score, and steps through changes ("Change 1 of 3").
+   - **Options:** ignore upper/lower case, ignore spaces and tabs, and how many lines of context to show around each change.
+   - **History:** the last 5 comparisons, with their options, survive restarts. Open the panel from the clock button.
+   - **Scroll together** keeps matching lines side by side while you scroll.
+   - Compare is disabled when there is nothing new to compare, and the status line next to it says why.
+   - Light and dark themes follow the system setting.
 
 ---
 

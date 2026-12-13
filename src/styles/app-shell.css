@@ -1,38 +1,105 @@
-.app-shell {
-  /* your layout */
+/* ---------- Shell: toolbar over a scrolling main area ---------- */
+.app-shell{
+  position: relative;
   display: grid;
-  grid-template-columns: auto 1fr;  /* was 280px 1fr */
-  width: 100%;   /* avoid 100vw */
-  height: 100%;  /* avoid 100vh */
-  min-width: 0;  /* allow grid children to shrink horizontally */
-  min-height: 0; /* allow grid children to shrink vertically */
+  grid-template-rows: auto 1fr;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
   overflow: hidden;
-  background: #0b0e12;
-
-  /* font-scale: UI text default */
+  background: var(--bg);
   font-size: var(--ui-font, 14px);
 }
 
-.app-main {
-  padding: 0 16px 16px;
+.app-main{
   overflow: auto;
-  min-width: 0;  /* important for scrollable children */
-  min-height: 0; /* important for scrollable children */
+  min-width: 0;
+  min-height: 0;
 }
 
-/* Typography: editors / code panes pick up code scale */
+/* Typography: editors / code panes pick up the code scale */
 .editor,
-.code,
-.diff-pane pre,
-.diff-pane code,
-.line-numbers {
+.line-numbers,
+.mono{
+  font-family: var(--mono-font);
   font-size: var(--code-font, 13px);
   line-height: var(--code-line-height, 1.55);
 }
 
-/* Monospace helper (reuse anywhere) */
-.mono {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-  font-size: var(--code-font, 13px);
-  line-height: var(--code-line-height, 1.55);
+/* ---------- Toolbar ---------- */
+.toolbar{
+  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
 }
+.app-name{ font-weight: 600; letter-spacing: -0.01em; }
+.toolbar-spacer{ flex: 1; }
+.toolbar .segmented .seg{ height: 30px; width: 34px; padding: 0; }
+.seg-a-small{ font-size: 11px; }
+.seg-a-large{ font-size: 15px; }
+
+/* ---------- Workspace ---------- */
+.workspace{
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.editors{
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+/* ---------- History slide-over ---------- */
+.scrim{
+  position: absolute; inset: 48px 0 0 0;
+  background: var(--scrim);
+  z-index: 30;
+}
+.history{
+  position: absolute; top: 48px; left: 0; bottom: 0;
+  width: min(320px, 85vw);
+  z-index: 31;
+  display: flex; flex-direction: column;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  box-shadow: var(--shadow-pop);
+  animation: history-in 140ms ease-out;
+}
+@keyframes history-in{ from{ transform: translateX(-12px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce){ .history{ animation: none; } }
+
+.history-head{
+  height: 44px; flex: none;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 8px 0 16px;
+  border-bottom: 1px solid var(--border);
+}
+.history-title{ font-size: 1em; font-weight: 600; }
+.history-list{
+  flex: 1; overflow: auto;
+  padding: 8px;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.history-caption{ padding: 4px 12px; color: var(--text-muted); font-size: .86em; }
+.history-empty{ padding: 12px; color: var(--text-muted); }
+.history-item{
+  display: flex; flex-direction: column; gap: 2px;
+  width: 100%; padding: 10px 12px;
+  border: 0; border-radius: var(--radius-sm);
+  background: transparent; text-align: left;
+}
+.history-item:hover{ background: var(--surface-2); }
+.history-item-title{
+  font-weight: 500;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.history-item-sub{ color: var(--text-muted); font-size: .93em; }
+.history-foot{ padding: 12px 16px; border-top: 1px solid var(--border); }

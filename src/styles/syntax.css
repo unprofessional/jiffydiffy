@@ -1,0 +1,10 @@
+/* Syntax highlighting theme follows the colour scheme. */
+@import "highlight.js/styles/github.css" (prefers-color-scheme: light);
+@import "highlight.js/styles/github-dark-dimmed.css" (prefers-color-scheme: dark);
+
+/* The editor draws its own background; hljs must not paint one per line. */
+.ln-ruler .hljs{
+  background: transparent;
+  color: var(--text);
+  padding: 0;
+}
