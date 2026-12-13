@@ -20,12 +20,18 @@ export function HistoryPanel({
 
   useEffect(() => {
     if (!open) return;
+    // Remember what opened the panel (the toolbar's History button) so focus
+    // can go back there when the panel closes, however it closes.
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     closeRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      if (opener?.isConnected) opener.focus();
+    };
   }, [open, onClose]);
 
   if (!open) return null;
