@@ -18,7 +18,7 @@ const FLASH_MS = 1400;
 function DiffApp() {
   const {
     left, right, setLeft, setRight,
-    diff, loading, error, currentHunk,
+    diff, compared, loading, error, currentHunk,
     linkScroll, setLinkScroll, options, setOptions,
     ghostA, setGhostA, ghostB, setGhostB,
     leftApi, rightApi,
@@ -108,6 +108,7 @@ function DiffApp() {
 
         <DiffView
           diff={diff}
+          compared={compared}
           currentIndex={currentHunk}
           onStep={showInEditors}
           onShowInEditors={showInEditors}

@@ -1,7 +1,7 @@
 // src/features/diff/stats.ts
 // Summary numbers shown in the top bar. Pure, so they can be tested directly.
 import type { DiffResult } from "../../types/diff";
-import { wordDiff } from "../../utils/word-diff.ts";
+import { wordDiff, type WordDiffOptions } from "../../utils/word-diff.ts";
 import { alignHunk } from "./align-side-by-side.ts";
 
 export type Stats = {
@@ -20,8 +20,22 @@ function finish(added: number, removed: number, unchanged: number): Stats {
   return { added, removed, unchanged, total, similarityPct };
 }
 
-/** Line counts. Note "unchanged" counts only context lines inside hunks. */
-export function computeCoderStats(diff: DiffResult | null): Stats {
+/**
+ * Lines in a text, counted the way the engine splits it: a final newline does
+ * not start an extra line, and the empty string has none.
+ */
+export function countLines(s: string): number {
+  if (s === "") return 0;
+  const n = s.split("\n").length;
+  return s.endsWith("\n") ? n - 1 : n;
+}
+
+/**
+ * Line counts. With `aText` (the Before text that was compared), "unchanged"
+ * covers the whole text: every Before line that was not removed. Without it
+ * (old history entries) only the context lines inside changes are known.
+ */
+export function computeCoderStats(diff: DiffResult | null, aText?: string): Stats {
   if (!diff) return EMPTY;
   let added = 0, removed = 0, unchanged = 0;
   for (const h of diff.hunks ?? []) {
@@ -31,6 +45,7 @@ export function computeCoderStats(diff: DiffResult | null): Stats {
       else unchanged++;
     }
   }
+  if (aText !== undefined) unchanged = Math.max(0, countLines(aText) - removed);
   return finish(added, removed, unchanged);
 }
 
@@ -43,9 +58,16 @@ export function countWords(s: string): number {
 /**
  * Word counts. Replaced lines are paired exactly as the side-by-side view
  * pairs them and compared with the word diff; every count is in words (not
- * whitespace tokens), so the three numbers share one unit.
+ * whitespace tokens), so the three numbers share one unit. `opts` are the
+ * Compare options the result was made with, so words match as they did
+ * there. With `aText`, "unchanged" covers the whole Before text, as in
+ * computeCoderStats.
  */
-export function computeWriterStats(diff: DiffResult | null): Stats {
+export function computeWriterStats(
+  diff: DiffResult | null,
+  aText?: string,
+  opts: WordDiffOptions = {},
+): Stats {
   if (!diff) return EMPTY;
   let added = 0, removed = 0, unchanged = 0;
   for (const h of diff.hunks ?? []) {
@@ -53,7 +75,7 @@ export function computeWriterStats(diff: DiffResult | null): Stats {
       if (left?.op === "equal") {
         unchanged += countWords(left.text);
       } else if (left && right) {
-        const { aTokens, bTokens } = wordDiff(left.text, right.text);
+        const { aTokens, bTokens } = wordDiff(left.text, right.text, opts);
         for (const t of aTokens) {
           if (t.del) removed += countWords(t.t); else unchanged += countWords(t.t);
         }
@@ -65,5 +87,6 @@ export function computeWriterStats(diff: DiffResult | null): Stats {
       }
     }
   }
+  if (aText !== undefined) unchanged = Math.max(0, countWords(aText) - removed);
   return finish(added, removed, unchanged);
 }

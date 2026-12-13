@@ -3,7 +3,8 @@
 // Collapse all) and one card per change.
 import { useEffect, useMemo, useRef, useState, type JSX } from "react";
 import type { DiffResult } from "../types/diff";
-import { wordDiff } from "../utils/word-diff";
+import type { Compared } from "../features/diff/use-diff-app";
+import { wordDiff, type WordDiffOptions } from "../utils/word-diff";
 import { alignHunk } from "../features/diff/align-side-by-side";
 import { computeCoderStats, computeWriterStats } from "../features/diff/stats";
 import { hunkGhostRanges, type GhostRange } from "../features/diff/ghost-bands";
@@ -21,12 +22,15 @@ type CountBy = "lines" | "words";
 
 export function DiffView({
   diff,
+  compared = null,
   currentIndex = 0,
   onStep,
   onShowInEditors,
   onHoverHunk,
 }: {
   diff: DiffResult | null;
+  /** What `diff` was made from: Before text and Compare options. */
+  compared?: Compared | null;
   currentIndex?: number;
   /** Prev/next stepper: move to change `index`. */
   onStep?: (index: number) => void;
@@ -43,6 +47,15 @@ export function DiffView({
     setCollapsed({});
   }
 
+  // Words match the way the engine matched lines for this result.
+  const ignoreCase = compared?.options.ignoreCase ?? false;
+  const ignoreWhitespace = compared?.options.ignoreWhitespace ?? false;
+  const wordOpts = useMemo<WordDiffOptions>(
+    () => ({ ignoreCase, ignoreWhitespace }),
+    [ignoreCase, ignoreWhitespace],
+  );
+  const aText = compared?.aText;
+
   // Alignment + word diffs depend only on the result. Memoize them so
   // re-renders (collapse toggles, hover, active change) don't rerun the DP.
   const aligned = useMemo(
@@ -50,16 +63,18 @@ export function DiffView({
       alignHunk(h).rows.map((row) => ({
         ...row,
         words: row.left?.op === "delete" && row.right
-          ? wordDiff(row.left.text, row.right.text)
+          ? wordDiff(row.left.text, row.right.text, wordOpts)
           : null,
       })),
     ),
-    [diff],
+    [diff, wordOpts],
   );
 
   const stats = useMemo(
-    () => (countBy === "lines" ? computeCoderStats(diff) : computeWriterStats(diff)),
-    [countBy, diff],
+    () => (countBy === "lines"
+      ? computeCoderStats(diff, aText)
+      : computeWriterStats(diff, aText, wordOpts)),
+    [countBy, diff, aText, wordOpts],
   );
 
   // Keep the active card in view when stepping through changes.

@@ -118,3 +118,16 @@ describe("diff fingerprint", () => {
     assert.equal(stableSerialize(null), stableSerialize({ hunks: [] }));
   });
 });
+
+describe("b_text in the fingerprint", () => {
+  const base = { a_start: 1, a_lines: 1, b_start: 1, b_lines: 1 };
+  it("should leave hashes of results without b_text unchanged", () => {
+    const plain = stableSerialize({ hunks: [{ ...base, lines: [{ op: "equal", text: "x" }] }] } as any);
+    assert.ok(plain.includes('["equal","x"]'));
+  });
+  it("should tell apart results whose After text differs only in b_text", () => {
+    const one = stableSerialize({ hunks: [{ ...base, lines: [{ op: "equal", text: "X", b_text: "x" }] }] } as any);
+    const two = stableSerialize({ hunks: [{ ...base, lines: [{ op: "equal", text: "X", b_text: "X " }] }] } as any);
+    assert.notEqual(one, two);
+  });
+});

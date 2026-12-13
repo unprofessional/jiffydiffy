@@ -68,15 +68,20 @@ pub(crate) fn build_hunks(a: &str, b: &str, opts: &DiffOptions) -> Vec<Hunk> {
                 DiffTag::Equal => {
                     a_count += old.len();
                     b_count += new.len();
-                    // Under ignore options the B text may differ cosmetically;
-                    // show the original (A) side for context lines.
-                    lines.extend(old.map(|i| Line { op: LineOp::Equal, text: a_lines[i].to_string() }));
+                    // Under ignore options the two sides can match without
+                    // being identical; carry B's own text so each side shows
+                    // what is actually in it.
+                    lines.extend(old.zip(new).map(|(i, j)| Line {
+                        op: LineOp::Equal,
+                        text: a_lines[i].to_string(),
+                        b_text: (a_lines[i] != b_lines[j]).then(|| b_lines[j].to_string()),
+                    }));
                 }
                 DiffTag::Delete | DiffTag::Insert | DiffTag::Replace => {
                     a_count += old.len();
                     b_count += new.len();
-                    lines.extend(old.map(|i| Line { op: LineOp::Delete, text: a_lines[i].to_string() }));
-                    lines.extend(new.map(|i| Line { op: LineOp::Insert, text: b_lines[i].to_string() }));
+                    lines.extend(old.map(|i| Line { op: LineOp::Delete, text: a_lines[i].to_string(), b_text: None }));
+                    lines.extend(new.map(|i| Line { op: LineOp::Insert, text: b_lines[i].to_string(), b_text: None }));
                 }
             }
         }

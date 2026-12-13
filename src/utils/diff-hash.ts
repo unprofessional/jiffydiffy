@@ -41,8 +41,11 @@ export function stableSerialize(
     h: hunks.map((h) => ({
       a: [h.a_start, h.a_lines],
       b: [h.b_start, h.b_lines],
-      // Wire format from Rust serde is { op, text }.
-      l: Array.isArray(h.lines) ? h.lines.map((ln) => [ln.op, ln.text]) : [],
+      // Wire format from Rust serde is { op, text, b_text? }. b_text joins the
+      // tuple only when present, so hashes of older entries are unchanged.
+      l: Array.isArray(h.lines)
+        ? h.lines.map((ln) => (ln.b_text === undefined ? [ln.op, ln.text] : [ln.op, ln.text, ln.b_text]))
+        : [],
     })),
   });
 }
